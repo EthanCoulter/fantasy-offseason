@@ -7,6 +7,7 @@ import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/
 import { posPill, posBoxOn } from '../utils/posColors';
 import { usePodium, PLACE_CELL } from '../utils/podium';
 import { Medal, Button, Badge, cx, ask, toast } from '../components/ui';
+import { useAutoOnExpire } from '../hooks/useDraftClock';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 // Sound only plays for picks in these rounds — later rounds are quick-fire
@@ -130,69 +131,14 @@ export default function DraftRoomPage() {
   const elapsed = draftState.currentPickStartTime
     ? Math.floor((now - draftState.currentPickStartTime) / 1000)
     : 0;
-  const remaining = Math.max(0, clockSecs - elapsed);
+  const remaining = Math.min(clockSecs, Math.max(0, clockSecs - elapsed));
   const timerDanger = remaining <= 15 && remaining > 0;
   const timerExpired = draftState.isActive && remaining === 0 && !!currentSlot;
 
-  // Bulletproof the clock against mid-draft cap transitions. The clock is
-  // already reset on every pick (in makeDraftPick), so the normal flow
-  // hands the next under-cap team a fresh timer automatically. The hole is
-  // when a NON-pick event (a trade landing a player on a team that was on
-  // the clock, a keeper edit, etc.) pushes a team to 17 and the projection
-  // jumps to the next team mid-clock — without a pick to reset the timer,
-  // the new on-the-clock team would inherit the old team's stopwatch.
-  // Track the (round, slot) currentSlot was timing last; if it changes
-  // without picks.length advancing, reset the clock so the new team gets
-  // a clean count.
-  const lastClockedSlotRef = useRef(null);
-  const lastPicksLenRef = useRef(0);
-  useEffect(() => {
-    if (!isCommish) return;
-    if (!draftState.isActive || !currentSlot) {
-      lastClockedSlotRef.current = currentSlot
-        ? `${currentSlot.round}_${currentSlot.slot}`
-        : null;
-      lastPicksLenRef.current = picksCount;
-      return;
-    }
-    const slotKey = `${currentSlot.round}_${currentSlot.slot}`;
-    const slotChanged = lastClockedSlotRef.current !== slotKey;
-    const picksAdvanced = lastPicksLenRef.current !== picksCount;
-    // Slot moved without a pick landing → cap-skip from a non-pick event.
-    if (slotChanged && !picksAdvanced && lastClockedSlotRef.current != null) {
-      resetPickClock();
-    }
-    lastClockedSlotRef.current = slotKey;
-    lastPicksLenRef.current = picksCount;
-  }, [
-    isCommish,
-    draftState.isActive,
-    currentSlot,
-    picksCount,
-    resetPickClock,
-  ]);
-
-  // When the clock hits zero, pick for the team on the clock: their queue
-  // first, then best available by ADP. Only this commissioner screen does it,
-  // once per clock (keyed on pick + clock start), after a short grace period.
-  const [autoOnExpire, setAutoOnExpire] = useState(() => {
-    try { return localStorage.getItem('autoPickOnExpire') !== 'off'; } catch { return true; }
-  });
-  const toggleAutoOnExpire = () => {
-    setAutoOnExpire(v => {
-      try { localStorage.setItem('autoPickOnExpire', v ? 'off' : 'on'); } catch {}
-      return !v;
-    });
-  };
-  const autoFiredRef = useRef(null);
-  useEffect(() => {
-    if (!isCommish || !autoOnExpire || !timerExpired || !currentSlot || !draftState.currentPickStartTime) return;
-    const key = `${currentSlot.pickIndex}_${draftState.currentPickStartTime}`;
-    if (autoFiredRef.current === key) return;
-    autoFiredRef.current = key;
-    const expected = currentSlot.pickIndex;
-    setTimeout(() => { autoPickBPA({ expectedPickIndex: expected }); }, 1500);
-  }, [isCommish, autoOnExpire, timerExpired, currentSlot, draftState.currentPickStartTime, autoPickBPA]);
+  // The 0:00 auto-pick and the fresh clock after a roster-cap skip run in
+  // <DraftAutopilot /> (app shell), so they keep working on any page,
+  // including the draft board's TV mode. This page just shows the setting.
+  const [autoOnExpire, toggleAutoOnExpire] = useAutoOnExpire();
 
   // Players already off the board (drafted or kept) — excluded from picker
   const takenIds = useMemo(() => {

@@ -1401,10 +1401,15 @@ const useStore = create((set, get) => ({
       patch.currentPickStartTime = Date.now();
       patch.endedAt = null;
     }
+    // Resuming after a pause: start a fresh clock for the team on the clock
+    // (pausing clears it, and without this the clock would sit frozen).
+    if (isActive && !patch.currentPickStartTime && !get().draftState.currentPickStartTime) {
+      patch.currentPickStartTime = Date.now();
+    }
     if (!isActive) {
       patch.currentPickStartTime = null;
     }
-    await get()._persistDraftState(patch);
+    return get()._persistDraftState(patch);
   },
 
   // Kick the clock fresh for the current pick (used on undo / resume).

@@ -89,7 +89,7 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
                     <span className="truncate">{m.position}{m.nflTeam ? ` · ${m.nflTeam}` : ''}</span>
                   </div>
                   <div className="min-w-0 leading-[1.05]">
-                    {first && <div className={cx('truncate font-semibold', tv ? 'text-[min(0.75vw,1.35vh)]' : 'text-[11px]')}>{first}</div>}
+                    {first && <div className={cx('truncate font-semibold', tv ? 'text-[min(0.75vw,1.35vh)] [@media(max-height:900px)]:hidden' : 'text-[11px]')}>{first}</div>}
                     <div className={cx('line-clamp-2 break-words font-black leading-[1] tracking-tight', tv ? 'text-[min(1.05vw,1.95vh)]' : 'text-[13.5px]')}>{last.replace('-', '-\u200b')}</div>
                   </div>
                   {places[m.rosterId] && <Medal place={places[m.rosterId]} size={tv ? 13 : 15} className="absolute bottom-0.5 right-0.5" />}

@@ -12,6 +12,7 @@ import DraftPickPage from '../pages/DraftPickPage';
 import DraftQueuePage from '../pages/DraftQueuePage';
 import LotteryPage from '../pages/LotteryPage';
 import { Sheet, Toaster, ConfirmHost, TeamAvatar, cx } from './ui';
+import { DraftAutopilot } from '../hooks/useDraftClock';
 
 // ---- Icons (inline so they inherit currentColor) ----
 const I = {
@@ -315,6 +316,7 @@ export default function Layout() {
       </Sheet>
 
       <Toaster />
+      {isCommissioner && <DraftAutopilot />}
       <ConfirmHost />
     </div>
   );

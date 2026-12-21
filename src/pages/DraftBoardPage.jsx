@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import useStore, { ROUNDS, YEARS, projectDraftOrder } from '../store';
-import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, Button, cx } from '../components/ui';
+import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, Button, cx, ask, toast } from '../components/ui';
 import BigBoard from '../components/BigBoard';
+import { useDraftClock, useAutoOnExpire } from '../hooks/useDraftClock';
 import { LEAGUE_NAME } from '../season';
 import { usePodium, PLACE_CELL } from '../utils/podium';
 
@@ -91,7 +92,20 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
 
 export default function DraftBoardPage() {
   const { byRoster: places } = usePodium();
-  const { teams, teamAssets, draftPositions, draftState, currentUser, draftOrder, keepers, bonusPlayers } = useStore();
+  const { teams, teamAssets, draftPositions, draftState, currentUser, draftOrder, keepers, bonusPlayers,
+    setDraftMode, autoPickBPA, resetPickClock, undoLastDraftPick } = useStore();
+  const isCommish = !!currentUser?.isCommissioner;
+  const clock = useDraftClock();
+  const [autoOnExpire, toggleAutoOnExpire] = useAutoOnExpire();
+  const startDraft = () => {
+    if (!draftOrder.length) { toast('Set the draft order first.', 'red'); return; }
+    setDraftMode(true, draftState.isTrial);
+  };
+  const undoPick = async () => {
+    const ps = draftState?.picks || [];
+    const last = ps[ps.length - 1];
+    if (last && await ask(`Undo the last pick?\n\n${last.playerName} goes back on the board and ${getTeamName(last.rosterId)} is on the clock again.`, { confirmLabel: 'Undo pick', danger: true })) undoLastDraftPick();
+  };
   const [selectedYear, setSelectedYear] = useState(YEARS[0]);
   const [tvMode, setTvMode] = useState(false);
   const [round, setRound] = useState(1);
@@ -244,24 +258,59 @@ export default function DraftBoardPage() {
 
       {tvMode && (
         <div className="fixed inset-0 z-[80] flex flex-col bg-ink-950 px-[1vw] pb-[1vh] pt-[1.2vh]" role="dialog" aria-label="Draft board, TV mode">
-          <div className="mb-[1vh] flex items-center gap-[1.5vw]">
-            <div className="shrink-0 whitespace-nowrap font-display display-slant text-[min(1.7vw,3vh)] font-black leading-none text-chalk">{LEAGUE_NAME}</div>
-            {onClock ? (
-              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-cash px-4 py-1.5 text-[min(1.05vw,1.9vh)] font-black text-ink-950">
-                <span className="h-2 w-2 animate-pulse rounded-full bg-ink-950" />
-                {onClock.round}.{String(onClock.slot).padStart(2, '0')} on the clock: {getTeamName(onClock.currentRosterId)}
+          <div className="mb-[1vh] flex items-stretch gap-[1vw]">
+            {/* Scorebug: who's up and the clock, as big as the bar allows */}
+            <div className="flex min-w-0 flex-1 items-stretch overflow-hidden rounded-2xl bg-ink-800">
+              <div className="flex min-w-0 flex-1 flex-col justify-center px-[1.2vw] py-[0.8vh]">
+                <div className="flex items-center gap-2 text-[min(0.95vw,1.7vh)] font-semibold text-muted">
+                  <span className="whitespace-nowrap font-display display-slant font-black text-chalk">{LEAGUE_NAME}</span>
+                  {onClock && <span className="whitespace-nowrap">Pick {onClock.round}.{String(onClock.slot).padStart(2, '0')} / #{onClock.pickIndex + 1} overall</span>}
+                  {draftState?.isTrial && <span className="rounded-full bg-sky/15 px-2 text-sky">Trial</span>}
+                </div>
+                <div className="truncate font-display display-slant text-[min(2.2vw,4vh)] font-black leading-[1.05] text-chalk">
+                  {onClock ? <>{getTeamName(onClock.currentRosterId)} <span className="text-cash">is on the clock</span></> : draftState?.endedAt ? 'Draft complete' : 'Draft not started'}
+                </div>
+                {lastPick && (
+                  <div className="truncate text-[min(1vw,1.8vh)] text-muted">
+                    Last pick: <span className="font-bold text-chalk">{lastPick.playerName}</span> ({lastPick.position}) to <span className="font-bold text-chalk">{getTeamName(lastPick.rosterId)}</span>
+                  </div>
+                )}
               </div>
-            ) : draftState?.endedAt ? (
-              <div className="rounded-full bg-medal px-4 py-1.5 text-[min(1.05vw,1.9vh)] font-black text-ink-950">Draft complete</div>
-            ) : null}
-            {lastPick && (
-              <div className="min-w-0 flex-1 truncate text-[min(1.05vw,1.9vh)] text-muted">
-                Last pick: <span className="font-bold text-chalk">{lastPick.playerName}</span> ({lastPick.position}) to <span className="font-bold text-chalk">{getTeamName(lastPick.rosterId)}</span>
+              {onClock && (
+                <div className={cx('relative flex shrink-0 flex-col items-center justify-center px-[2vw]', !clock.running ? 'bg-ink-600' : clock.timerExpired ? 'bg-signal' : clock.timerDanger ? 'bg-medal' : 'bg-cash')}>
+                  <span className="absolute inset-y-0 -left-[1vw] w-[2vw] -skew-x-12 bg-ink-800" aria-hidden />
+                  <div className={cx('relative font-display display-slant font-black leading-none tabular text-[min(4.6vw,8.2vh)]', clock.running ? 'text-ink-950' : 'text-chalk')} aria-live="off">
+                    {clock.label}
+                  </div>
+                  <div className={cx('relative text-[min(0.8vw,1.4vh)] font-bold', clock.running ? 'text-ink-950/70' : 'text-muted')}>
+                    {!clock.running ? 'Paused' : clock.timerExpired ? (autoOnExpire && isCommish ? 'Auto-picking…' : 'Time’s up') : `${clock.clockSecs}s per pick`}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Commissioner controls stay one click away in TV mode */}
+            <div className="flex shrink-0 flex-col justify-between gap-[0.6vh]">
+              <div className="flex items-center justify-end gap-1.5">
+                {isCommish && (
+                  draftState?.isActive
+                    ? <Button size="sm" variant="secondary" onClick={() => setDraftMode(false, draftState.isTrial)}>Pause draft</Button>
+                    : !draftState?.endedAt && <Button size="sm" variant="primary" onClick={startDraft}>{draftState?.startedAt ? 'Resume draft' : 'Start draft'}</Button>
+                )}
+                <Button size="sm" variant="secondary" onClick={closeTv}>Exit</Button>
               </div>
-            )}
-            <div className="ml-auto flex shrink-0 items-center gap-3">
-              <PosKey className="hidden flex-nowrap xl:flex" />
-              <Button variant="secondary" size="sm" onClick={closeTv}>Exit</Button>
+              {isCommish && onClock && (
+                <div className="flex items-center justify-end gap-1.5">
+                  <Button size="sm" variant="secondary" onClick={() => autoPickBPA({ expectedPickIndex: onClock.pickIndex })}>Auto-pick now</Button>
+                  <Button size="sm" variant="secondary" onClick={resetPickClock}>Reset clock</Button>
+                  <Button size="sm" variant="secondary" onClick={undoPick} disabled={!(draftState?.picks || []).length}>Undo</Button>
+                </div>
+              )}
+              {isCommish && onClock && (
+                <button type="button" onClick={toggleAutoOnExpire} aria-pressed={autoOnExpire} className="self-end text-[12px] font-semibold text-muted hover:text-chalk">
+                  Auto-pick at 0:00: <span className={autoOnExpire ? 'text-cash' : 'text-signal-light'}>{autoOnExpire ? 'on' : 'off'}</span>
+                </button>
+              )}
             </div>
           </div>
           <div className="min-h-0 flex-1">

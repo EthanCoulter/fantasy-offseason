@@ -324,7 +324,7 @@ export function Sheet({ open, onClose, title, children, footer, wide }) {
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-[90] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cx(
@@ -365,7 +365,7 @@ export function Toaster() {
   }, []);
   const dots = { cash: 'bg-cash', red: 'bg-signal', signal: 'bg-signal', sky: 'bg-sky' };
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+78px)] z-[70] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+78px)] z-[95] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
       {items.map(t => (
         <div key={t.id} className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full bg-chalk py-2.5 pl-3.5 pr-4 text-[14px] font-semibold text-ink-950 shadow-float animate-toast-in">
           <span className={cx('h-2 w-2 shrink-0 rounded-full', dots[t.tone] || dots.cash)} />
