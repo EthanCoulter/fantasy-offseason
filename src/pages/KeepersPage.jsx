@@ -188,7 +188,7 @@ export default function KeepersPage() {
       )}
 
       {/* Slot rack */}
-      <Card className="sticky top-[calc(3.6rem+env(safe-area-inset-top))] z-30 p-3.5 md:top-4">
+      <Card className="sticky top-[calc(4.25rem+env(safe-area-inset-top))] z-30 p-3.5 md:top-4">
         <div className="mb-2.5 flex items-baseline justify-between">
           <span className="text-sm font-bold text-chalk">Your keepers</span>
           <span className="text-xs text-muted">Offense {regularOffense.length}/{maxOffense} · Defense {regularDefense.length}/{maxDefense}</span>

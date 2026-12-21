@@ -220,13 +220,13 @@ export default function Layout() {
       </aside>
 
       {/* ---------- Mobile top bar ---------- */}
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-ink-900/80 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl md:hidden">
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-line bg-ink-900 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] md:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <LeagueMark small />
           {liveBug ? (
             <button
               onClick={() => go(liveBug.to)}
-              className={cx('press flex h-8 items-center gap-2 rounded-full pl-2.5 pr-3 text-[12px] font-bold', liveBug.mine ? 'bg-cash text-ink-950' : 'bg-signal text-chalk')}
+              className={cx('press flex h-10 items-center gap-2 rounded-full pl-3 pr-4 text-[13px] font-bold', liveBug.mine ? 'bg-cash text-ink-950' : 'bg-signal text-chalk')}
             >
               <span className={cx('h-2 w-2 animate-pulse rounded-full', liveBug.mine ? 'bg-ink-950' : 'bg-white')} />
               {liveBug.label}
@@ -238,11 +238,11 @@ export default function Layout() {
             </div>
           )}
         </div>
-        <button onClick={() => setMoreOpen(true)} className="press shrink-0 rounded-full" aria-label="Account and more">
+        <button onClick={() => setMoreOpen(true)} className="press -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label="Account and more">
           {isCommissioner ? (
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cash/15 text-cash"><Icon name="crown" className="h-[18px] w-[18px]" /></span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-cash/15 text-cash"><Icon name="crown" className="h-5 w-5" /></span>
           ) : (
-            <TeamAvatar team={myTeam} size={36} />
+            <TeamAvatar team={myTeam} size={40} />
           )}
         </button>
       </header>
