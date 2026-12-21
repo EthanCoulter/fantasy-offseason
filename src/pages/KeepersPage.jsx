@@ -22,9 +22,14 @@ function Slot({ player, burned, bonus }) {
   const last = player.name.split(' ').slice(-1)[0];
   return (
     <div className="flex shrink-0 flex-col items-center gap-1">
-      <div className="relative">
-        <PlayerAvatar playerId={player.id} name={player.name} size={44} className={cx('ring-2', bonus ? 'ring-sky' : 'ring-gold')} />
-        <PosChip pos={player.position} className="absolute -bottom-1 left-1/2 h-4 min-w-[1.75rem] -translate-x-1/2 px-1 text-[9px]" />
+      <div className="relative h-11 w-11">
+        {/* Solid disc behind the photo: Sleeper headshots are transparent cut-outs. */}
+        <div className={cx('h-11 w-11 overflow-hidden rounded-full bg-turf-600 ring-2', bonus ? 'ring-sky' : 'ring-gold')}>
+          <PlayerAvatar playerId={player.id} name={player.name} size={44} className="bg-turf-600" />
+        </div>
+        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md bg-turf-850">
+          <PosChip pos={player.position} className="h-4 min-w-[1.75rem] px-1 text-[9px]" />
+        </span>
       </div>
       <div className="h-4 max-w-[3.25rem] truncate text-[10px] font-semibold text-chalk">{bonus ? `🔒 ${last}` : last}</div>
     </div>
@@ -186,12 +191,12 @@ export default function KeepersPage() {
         </div>
         <div className="-mx-1 flex items-start gap-2 overflow-x-auto px-1 no-scrollbar">
           {Array.from({ length: BASE_OFFENSE_KEEPERS }, (_, i) => (
-            <Slot key={`o${i}`} player={regularOffense[i]} burned={i >= maxOffense} />
+            <Slot key={regularOffense[i]?.id ?? `o${i}`} player={regularOffense[i]} burned={i >= maxOffense} />
           ))}
           {bonusOffense.map(p => <Slot key={p.id} player={p} bonus />)}
           <span className="mx-0.5 mt-1 h-10 w-px shrink-0 bg-white/10" aria-hidden />
           {Array.from({ length: BASE_DEFENSE_KEEPERS }, (_, i) => (
-            <Slot key={`d${i}`} player={regularDefense[i]} burned={i >= maxDefense} />
+            <Slot key={regularDefense[i]?.id ?? `d${i}`} player={regularDefense[i]} burned={i >= maxDefense} />
           ))}
           {bonusDefense.map(p => <Slot key={p.id} player={p} bonus />)}
         </div>

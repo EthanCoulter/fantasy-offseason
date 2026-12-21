@@ -217,13 +217,13 @@ export default function Layout() {
 
       {/* ---------- Page ---------- */}
       <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-5xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-12 md:pt-8">
+        <div className="mx-auto max-w-5xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-12 md:pt-8">
           {renderPage()}
         </div>
       </main>
 
       {/* ---------- Mobile bottom tabs ---------- */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-turf-900/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-turf-900/95 pb-[max(env(safe-area-inset-bottom),0.375rem)] backdrop-blur-md md:hidden" aria-label="Main">
         <div className="mx-auto grid max-w-md grid-cols-5">
           {[...primary, { id: '__more', label: 'More', icon: 'more' }].map(item => {
             const isMore = item.id === '__more';

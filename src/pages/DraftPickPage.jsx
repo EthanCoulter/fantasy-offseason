@@ -281,7 +281,7 @@ export default function DraftPickPage() {
 
       {/* Submit bar */}
       {isOnTheClock && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-gold/30 bg-turf-900/95 px-4 py-3 backdrop-blur-md md:bottom-0 md:left-64">
+        <div className="fixed inset-x-0 bottom-[calc(4rem+max(env(safe-area-inset-bottom),0.375rem))] z-30 border-t border-gold/30 bg-turf-900/95 px-4 py-3 backdrop-blur-md md:bottom-0 md:left-64">
           <div className="mx-auto flex max-w-5xl items-center gap-3">
             <div className="min-w-0 flex-1">
               {selected ? (
