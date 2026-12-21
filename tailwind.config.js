@@ -4,14 +4,15 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        brand: { DEFAULT: '#00e5a0', dark: '#00b37a' },
-        orange: { DEFAULT: '#ff6b35' },
-        surface: { 1: '#0a0c10', 2: '#111418', 3: '#1a1f27', 4: '#222834' },
-        border: { DEFAULT: '#2a3040', light: '#3a4455' },
+        brand: { DEFAULT: '#e3a83d', dark: '#b8842a' },
+        orange: { DEFAULT: '#ff7a45' },
+        surface: { 1: '#0c1a13', 2: '#11231a', 3: '#183026', 4: '#1f3a2d' },
+        border: { DEFAULT: '#284636', light: '#3a5c4a' },
       },
       fontFamily: {
-        display: ['"Bebas Neue"', 'sans-serif'],
-        body: ['"DM Sans"', 'sans-serif'],
+        display: ['"Big Shoulders Display"', 'sans-serif'],
+        body: ['Figtree', 'sans-serif'],
+        sans: ['Figtree', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
     },
   },

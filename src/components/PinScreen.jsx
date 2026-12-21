@@ -34,12 +34,12 @@ export default function PinScreen({
   };
 
   return (
-    <div className="max-w-md mx-auto bg-[#111418] border border-[#2a3040] rounded-2xl p-6 space-y-4">
+    <div className="max-w-md mx-auto bg-[#11231a] border border-[#284636] rounded-2xl p-6 space-y-4">
       <div>
         <h2 className="text-xl font-bold text-white mb-1">
           {title || (mode === 'create' ? 'Create Your PIN' : 'Unlock')}
         </h2>
-        <p className="text-sm text-[#8a95a8]">
+        <p className="text-sm text-[#a3b8ab]">
           {description || (mode === 'create'
             ? 'Set a PIN to keep this view private. You\'ll need it to view or edit later.'
             : 'Enter your PIN to access your private view.')}
@@ -51,7 +51,7 @@ export default function PinScreen({
         value={pin}
         onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
         placeholder="Enter PIN (4+ digits)"
-        className="w-full bg-[#1a1f27] border border-[#2a3040] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00e5a0]"
+        className="w-full bg-[#183026] border border-[#284636] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#e3a83d]"
         onKeyDown={e => e.key === 'Enter' && handle()}
       />
 
@@ -61,7 +61,7 @@ export default function PinScreen({
           value={confirmPin}
           onChange={e => setConfirmPin(e.target.value.replace(/\D/g, ''))}
           placeholder="Confirm PIN"
-          className="w-full bg-[#1a1f27] border border-[#2a3040] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00e5a0]"
+          className="w-full bg-[#183026] border border-[#284636] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#e3a83d]"
           onKeyDown={e => e.key === 'Enter' && handle()}
         />
       )}
@@ -72,7 +72,7 @@ export default function PinScreen({
 
       <button
         onClick={handle}
-        className="w-full py-3 rounded-xl bg-[#00e5a0] text-black font-semibold text-sm hover:bg-[#00ffb3] transition-colors"
+        className="w-full py-3 rounded-xl bg-[#e3a83d] text-black font-semibold text-sm hover:bg-[#f0bd5a] transition-colors"
       >
         {mode === 'create' ? 'Create PIN' : 'Unlock'}
       </button>
@@ -80,7 +80,7 @@ export default function PinScreen({
       {mode === 'unlock' && onReset && (
         <button
           onClick={onReset}
-          className="w-full text-xs text-[#8a95a8] hover:text-red-400 transition-colors pt-2"
+          className="w-full text-xs text-[#a3b8ab] hover:text-red-400 transition-colors pt-2"
         >
           {resetLabel || 'Forgot PIN? Reset (wipes saved data)'}
         </button>

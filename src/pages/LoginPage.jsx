@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import useStore from '../store';
+import useStore, { COMMISSIONER_PASSWORD, LEAGUE_ID, LEAGUE_NAME, SEASON } from '../store';
 
 export default function LoginPage() {
   const { teams, setCurrentUser } = useStore();
@@ -10,73 +10,62 @@ export default function LoginPage() {
 
   const handleLogin = () => {
     if (commishMode) {
-      if (password === 'commish2024') {
+      if (password === COMMISSIONER_PASSWORD) {
         setCurrentUser('commissioner', true);
       } else {
-        setError('Incorrect commissioner password');
+        setError('That password doesn’t match. Check with the commissioner.');
       }
       return;
     }
-    if (!selected) { setError('Please select your team'); return; }
+    if (!selected) { setError('Choose your team to continue.'); return; }
     setCurrentUser(Number(selected), false);
   };
 
-  return (
-    <div className="min-h-screen bg-[#0a0c10] flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Logo / Header */}
-        <div className="text-center mb-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#00e5a0]/10 border border-[#00e5a0]/20 mb-4">
-            <span className="text-3xl">🏈</span>
-          </div>
-          <h1 className="text-4xl font-black tracking-tight text-white mb-1" style={{fontFamily:'Bebas Neue, sans-serif', letterSpacing:'0.05em'}}>
-            OFFSEASON HQ
-          </h1>
-          <p className="text-[#8a95a8] text-sm">Fantasy League Offseason Manager</p>
-        </div>
+  const tabClass = (on) =>
+    `pb-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+      on ? 'border-[#e3a83d] text-[#f3f0e4]' : 'border-transparent text-[#a3b8ab] hover:text-[#f3f0e4]'
+    }`;
 
-        {/* Card */}
-        <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-6 shadow-2xl">
-          <div className="flex gap-2 mb-6 p-1 bg-[#0a0c10] rounded-xl">
-            <button
-              onClick={() => { setCommishMode(false); setError(''); }}
-              className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                !commishMode
-                  ? 'bg-[#1a1f27] text-white shadow'
-                  : 'text-[#8a95a8] hover:text-white'
-              }`}
-            >
-              Manager Login
+  return (
+    <div className="min-h-screen flex items-center justify-center p-5">
+      <div className="w-full max-w-md">
+        <header className="mb-8">
+          <h1 className="font-display font-black text-[#e3a83d] leading-[0.82] text-[4.25rem] sm:text-[5.25rem]">
+            {LEAGUE_NAME}
+          </h1>
+          <p className="mt-4 text-[#a3b8ab] text-base max-w-xs">
+            The <span className="text-[#f3f0e4] font-semibold">{SEASON}</span> offseason: set keepers, make trades and run the draft.
+          </p>
+        </header>
+
+        <div className="bg-[#11231a] border border-[#284636] rounded-xl p-6">
+          <div className="flex gap-6 mb-6 border-b border-[#284636]" role="tablist">
+            <button role="tab" aria-selected={!commishMode} onClick={() => { setCommishMode(false); setError(''); }} className={tabClass(!commishMode)}>
+              Manager
             </button>
-            <button
-              onClick={() => { setCommishMode(true); setError(''); }}
-              className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${
-                commishMode
-                  ? 'bg-[#1a1f27] text-white shadow'
-                  : 'text-[#8a95a8] hover:text-white'
-              }`}
-            >
+            <button role="tab" aria-selected={commishMode} onClick={() => { setCommishMode(true); setError(''); }} className={tabClass(commishMode)}>
               Commissioner
             </button>
           </div>
 
           {!commishMode ? (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-widest text-[#8a95a8] mb-2">
-                Select Your Team
+              <label htmlFor="team-select" className="block text-sm font-semibold text-[#f3f0e4] mb-2">
+                Your team
               </label>
               {teams.length === 0 ? (
-                <div className="text-center py-6 text-[#8a95a8] text-sm">
-                  <div className="animate-spin inline-block w-5 h-5 border-2 border-[#00e5a0] border-t-transparent rounded-full mb-2" />
-                  <div>Loading teams...</div>
+                <div className="flex items-center gap-2 py-4 text-[#a3b8ab] text-sm">
+                  <div className="animate-spin w-4 h-4 border-2 border-[#e3a83d] border-t-transparent rounded-full" />
+                  Loading teams from Sleeper…
                 </div>
               ) : (
                 <select
+                  id="team-select"
                   value={selected}
                   onChange={e => { setSelected(e.target.value); setError(''); }}
-                  className="w-full bg-[#1a1f27] border border-[#2a3040] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00e5a0] transition-colors appearance-none cursor-pointer"
+                  className="w-full bg-[#183026] border border-[#284636] rounded-lg px-4 py-3 text-[#f3f0e4] text-sm focus:outline-none focus:border-[#e3a83d] transition-colors cursor-pointer"
                 >
-                  <option value="">-- Choose your team --</option>
+                  <option value="">Choose your team</option>
                   {teams.map(t => (
                     <option key={t.rosterId} value={t.rosterId}>
                       {t.teamName} ({t.displayName})
@@ -87,36 +76,35 @@ export default function LoginPage() {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-widest text-[#8a95a8] mb-2">
-                Commissioner Password
+              <label htmlFor="commish-password" className="block text-sm font-semibold text-[#f3f0e4] mb-2">
+                Commissioner password
               </label>
               <input
+                id="commish-password"
                 type="password"
                 value={password}
                 onChange={e => { setPassword(e.target.value); setError(''); }}
                 onKeyDown={e => e.key === 'Enter' && handleLogin()}
-                placeholder="Enter password"
-                className="w-full bg-[#1a1f27] border border-[#2a3040] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00e5a0] transition-colors"
+                className="w-full bg-[#183026] border border-[#284636] rounded-lg px-4 py-3 text-[#f3f0e4] text-sm focus:outline-none focus:border-[#e3a83d] transition-colors"
               />
-              <p className="text-xs text-[#4a5568] mt-2">Default: commish2024</p>
             </div>
           )}
 
           {error && (
-            <p className="mt-3 text-sm text-red-400 bg-red-400/10 rounded-lg px-3 py-2">{error}</p>
+            <p role="alert" className="mt-3 text-sm text-red-300 bg-red-400/10 rounded-lg px-3 py-2">{error}</p>
           )}
 
           <button
             onClick={handleLogin}
             disabled={!commishMode && !selected}
-            className="w-full mt-5 py-3 rounded-xl bg-[#00e5a0] text-black font-semibold text-sm hover:bg-[#00ffb3] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="w-full mt-6 py-3 rounded-lg bg-[#e3a83d] text-[#0c1a13] font-bold text-base hover:bg-[#f0bd5a] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Enter Offseason HQ →
+            {commishMode ? 'Open commissioner tools' : 'Go to my team'}
           </button>
         </div>
 
-        <p className="text-center text-xs text-[#4a5568] mt-4">
-          League ID: 1250556742954135552
+        <p className="mt-4 text-xs text-[#6f8a7b]">
+          Synced with Sleeper league {LEAGUE_ID}
         </p>
       </div>
     </div>

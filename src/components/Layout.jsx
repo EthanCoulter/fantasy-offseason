@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import useStore, { projectDraftOrder } from '../store';
+import useStore, { projectDraftOrder, SEASON, LEAGUE_NAME } from '../store';
 import MyTeamPage from '../pages/MyTeamPage';
 import KeepersPage from '../pages/KeepersPage';
 import TradePage from '../pages/TradePage';
@@ -81,39 +81,35 @@ export default function Layout() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0c10] flex">
-      <aside className="hidden md:flex flex-col w-64 bg-[#111418] border-r border-[#2a3040] shrink-0">
-        <div className="px-5 py-5 border-b border-[#2a3040]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#00e5a0]/10 border border-[#00e5a0]/20 flex items-center justify-center">
-              <span className="text-base">🏈</span>
-            </div>
-            <div>
-              <div className="text-sm font-black text-white tracking-wide" style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.08em' }}>
-                OFFSEASON HQ
-              </div>
-              <div className="text-[10px] text-[#4a5568] uppercase tracking-wider">Fantasy Manager</div>
-            </div>
+    <div className="min-h-screen flex">
+      <aside className="hidden md:flex flex-col w-64 bg-[#11231a]/95 border-r border-[#284636] shrink-0 yard-hashes">
+        <div className="px-5 pt-6 pb-5 border-b border-[#284636]">
+          <div className="text-[#e3a83d] font-display font-extrabold leading-[0.85] text-[2.1rem]">
+            {LEAGUE_NAME}
+          </div>
+          <div className="mt-2 flex items-baseline gap-2 text-[#a3b8ab] text-sm">
+            <span className="font-display font-bold text-xl text-[#f3f0e4] leading-none">{SEASON}</span>
+            <span>offseason</span>
           </div>
         </div>
 
-        <div className="px-4 py-3 border-b border-[#2a3040]">
+        <div className="px-4 py-3 border-b border-[#284636]">
           <div className="flex items-center gap-2.5">
             {myTeam?.avatar ? (
-              <img src={myTeam.avatar} alt="" className="w-8 h-8 rounded-lg object-cover border border-[#2a3040]" />
+              <img src={myTeam.avatar} alt="" className="w-8 h-8 rounded-lg object-cover border border-[#284636]" />
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-[#1a1f27] border border-[#2a3040] flex items-center justify-center">
-                <span className="text-xs font-bold text-[#00e5a0]">
+              <div className="w-8 h-8 rounded-lg bg-[#183026] border border-[#284636] flex items-center justify-center">
+                <span className="text-xs font-bold text-[#e3a83d]">
                   {isCommissioner ? '👑' : myTeam?.displayName?.[0]?.toUpperCase()}
                 </span>
               </div>
             )}
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-white truncate">
+              <div className="text-sm font-semibold text-[#f3f0e4] truncate">
                 {isCommissioner ? 'Commissioner' : myTeam?.teamName}
               </div>
               {!isCommissioner && myTeam && (
-                <div className="text-[10px] text-[#4a5568] truncate">{myTeam.displayName}</div>
+                <div className="text-xs text-[#6f8a7b] truncate">{myTeam.displayName}</div>
               )}
             </div>
           </div>
@@ -130,18 +126,18 @@ export default function Layout() {
               <button
                 key={item.id}
                 onClick={() => setActivePage(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-left ${
+                aria-current={activePage === item.id ? 'page' : undefined}
+                className={`relative w-full flex items-center gap-3 pl-4 pr-3 py-2.5 rounded-lg text-[15px] font-semibold transition-colors text-left ${
                   activePage === item.id
-                    ? 'bg-[#00e5a0]/10 text-[#00e5a0] border border-[#00e5a0]/20'
+                    ? 'bg-[#e3a83d]/10 text-[#f3f0e4] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-[#e3a83d]'
                     : showOnClock
                       ? 'bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 animate-pulse'
-                      : 'text-[#8a95a8] hover:text-white hover:bg-[#1a1f27]'
+                      : 'text-[#a3b8ab] hover:text-[#f3f0e4] hover:bg-[#183026]'
                 }`}
               >
-                <span>{item.icon}</span>
                 <span className="flex-1">{item.label}</span>
                 {showLive && !showOnClock && (
-                  <span className="text-[9px] font-bold text-[#00e5a0] bg-[#00e5a0]/15 px-1.5 py-0.5 rounded-full">
+                  <span className="text-[9px] font-bold text-[#e3a83d] bg-[#e3a83d]/15 px-1.5 py-0.5 rounded-full">
                     LIVE
                   </span>
                 )}
@@ -160,10 +156,10 @@ export default function Layout() {
           })}
         </nav>
 
-        <div className="px-3 py-3 border-t border-[#2a3040]">
+        <div className="px-3 py-3 border-t border-[#284636]">
           <button
             onClick={logout}
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-[#4a5568] hover:text-red-400 hover:bg-red-400/5 transition-all"
+            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-[#6f8a7b] hover:text-red-400 hover:bg-red-400/5 transition-all"
           >
             <span>↩</span>
             <span>Switch Team</span>
@@ -171,28 +167,27 @@ export default function Layout() {
         </div>
       </aside>
 
-      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-[#111418] border-b border-[#2a3040] px-4 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-base">🏈</span>
-          <span className="text-sm font-black text-white tracking-wide" style={{ fontFamily: 'Bebas Neue, sans-serif' }}>OFFSEASON HQ</span>
+      <div className="md:hidden fixed top-0 left-0 right-0 z-50 bg-[#11231a] border-b border-[#284636] px-4 py-3 flex items-center justify-between">
+        <div className="flex items-baseline gap-2">
+          <span className="font-display font-extrabold text-xl text-[#e3a83d] leading-none">{LEAGUE_NAME}</span>
+          <span className="font-display font-bold text-base text-[#a3b8ab] leading-none">{SEASON}</span>
         </div>
-        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-[#8a95a8] text-xl">
+        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'} aria-expanded={mobileMenuOpen} className="text-[#a3b8ab] text-xl w-10 h-10 -mr-2 flex items-center justify-center">
           {mobileMenuOpen ? '✕' : '☰'}
         </button>
       </div>
 
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-40 bg-[#0a0c10]/90 pt-14" onClick={() => setMobileMenuOpen(false)}>
-          <div className="bg-[#111418] border-b border-[#2a3040] px-4 py-4 space-y-1" onClick={e => e.stopPropagation()}>
+        <div className="md:hidden fixed inset-0 z-40 bg-[#0c1a13]/90 pt-14" onClick={() => setMobileMenuOpen(false)}>
+          <div className="bg-[#11231a] border-b border-[#284636] px-4 py-4 space-y-1" onClick={e => e.stopPropagation()}>
             {navItems.map(item => (
               <button
                 key={item.id}
                 onClick={() => { setActivePage(item.id); setMobileMenuOpen(false); }}
-                className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all text-left ${
-                  activePage === item.id ? 'bg-[#00e5a0]/10 text-[#00e5a0]' : 'text-[#8a95a8]'
+                className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg text-base font-semibold transition-colors text-left ${
+                  activePage === item.id ? 'bg-[#e3a83d]/10 text-[#e3a83d]' : 'text-[#a3b8ab]'
                 }`}
               >
-                <span>{item.icon}</span>
                 <span>{item.label}</span>
               </button>
             ))}

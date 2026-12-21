@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import useStore, { clockSecondsForRound, validateTrade, projectDraftOrder } from '../store';
+import useStore, { clockSecondsForRound, validateTrade, projectDraftOrder, YEARS } from '../store';
 import { posPill, posBox, posBoxOn } from '../utils/posColors';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
@@ -234,7 +234,7 @@ export default function DraftPickPage() {
 
   if (!draftState.isActive) {
     return (
-      <div className="bg-[#111418] border border-[#2a3040] rounded-2xl px-5 py-12 text-center text-[#8a95a8]">
+      <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center text-[#a3b8ab]">
         <div className="text-3xl mb-2">⏸️</div>
         <div className="text-sm">The draft is not live yet. Your pick tab will light up when the commissioner starts the draft.</div>
       </div>
@@ -263,13 +263,13 @@ export default function DraftPickPage() {
             ✕ Close
           </button>
           <div className="animate-pick-slam w-full max-w-5xl mx-4">
-            <div className="relative overflow-hidden rounded-3xl border-2 border-[#00e5a0]/50 bg-gradient-to-br from-[#0a0c10] via-[#111a2a] to-[#0a0c10] animate-pick-pulse">
+            <div className="relative overflow-hidden rounded-3xl border-2 border-[#e3a83d]/50 bg-gradient-to-br from-[#0c1a13] via-[#12261c] to-[#0c1a13] animate-pick-pulse">
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
               </div>
               <div className="relative flex flex-col md:flex-row items-center gap-6 p-8 md:p-12">
                 <div className="shrink-0 relative">
-                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-[#00e5a0]/60 bg-[#1a1f27] shadow-2xl shadow-[#00e5a0]/30">
+                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-[#e3a83d]/60 bg-[#183026] shadow-2xl shadow-[#e3a83d]/30">
                     {flash.playerId ? (
                       <img
                         src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
@@ -286,23 +286,23 @@ export default function DraftPickPage() {
                   </div>
                 </div>
                 <div className="flex-1 text-center md:text-left">
-                  <div className="text-sm uppercase tracking-[0.3em] text-[#00e5a0] font-bold mb-1">
+                  <div className="text-sm uppercase tracking-[0.3em] text-[#e3a83d] font-bold mb-1">
                     🚨 THE PICK IS IN · R{flash.round} · Pick {flash.slot} (Overall #{flash.pickIndex + 1})
                   </div>
                   <div
-                    className="text-3xl md:text-4xl font-black text-[#8a95a8] mb-2"
-                    style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.03em' }}
+                    className="text-3xl md:text-4xl font-black text-[#a3b8ab] mb-2"
+                    style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.03em' }}
                   >
                     {flash.team}
                   </div>
                   <div
                     className="text-5xl md:text-7xl font-black text-white leading-tight"
-                    style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.02em' }}
+                    style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.02em' }}
                   >
                     {flash.player}
                   </div>
                   {flash.nflTeam && (
-                    <div className="mt-3 text-xl text-[#8a95a8] font-semibold">
+                    <div className="mt-3 text-xl text-[#a3b8ab] font-semibold">
                       {flash.nflTeam}
                     </div>
                   )}
@@ -310,11 +310,11 @@ export default function DraftPickPage() {
               </div>
 
               <div className="relative border-t border-white/10 px-6 py-4 flex items-center justify-between gap-3 bg-black/30">
-                <span className="text-xs text-[#8a95a8]">Auto-closes in 5 seconds</span>
+                <span className="text-xs text-[#a3b8ab]">Auto-closes in 5 seconds</span>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-                  className="px-5 py-2.5 rounded-xl bg-[#00e5a0] hover:bg-[#00ffb3] active:bg-[#00cc8f] text-black text-sm font-bold shadow-lg shadow-[#00e5a0]/30"
+                  className="px-5 py-2.5 rounded-xl bg-[#e3a83d] hover:bg-[#f0bd5a] active:bg-[#cf9530] text-black text-sm font-bold shadow-lg shadow-[#e3a83d]/30"
                 >
                   Dismiss →
                 </button>
@@ -326,23 +326,23 @@ export default function DraftPickPage() {
 
       {/* Inline last-pick card */}
       {flash && flash.phase === 'small' && (
-        <div className="bg-[#4da6ff]/10 border border-[#4da6ff]/40 rounded-2xl p-4 flex items-center gap-4 animate-fade-in">
+        <div className="bg-[#7ec3ea]/10 border border-[#7ec3ea]/40 rounded-2xl p-4 flex items-center gap-4 animate-fade-in">
           {flash.playerId && (
             <img
               src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
               alt={flash.player}
-              className="w-12 h-12 rounded-full object-cover border-2 border-[#4da6ff]/60 bg-[#1a1f27] shrink-0"
+              className="w-12 h-12 rounded-full object-cover border-2 border-[#7ec3ea]/60 bg-[#183026] shrink-0"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           )}
           <div className="flex-1 min-w-0">
-            <div className="text-[10px] uppercase tracking-widest text-[#4da6ff]">Last pick · #{flash.pickIndex + 1}</div>
-            <div className="text-sm font-black text-white truncate" style={{ fontFamily: 'Bebas Neue, sans-serif' }}>
+            <div className="text-[10px] uppercase tracking-widest text-[#7ec3ea]">Last pick · #{flash.pickIndex + 1}</div>
+            <div className="text-sm font-black text-white truncate" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>
               {flash.team} selects {flash.player}
             </div>
             <div className="flex items-center gap-2 text-[10px] mt-0.5">
               <span className={`px-1.5 py-0.5 rounded border font-semibold ${posPill(flash.pos)}`}>{flash.pos}</span>
-              {flash.nflTeam && <span className="text-[#8a95a8]">{flash.nflTeam}</span>}
+              {flash.nflTeam && <span className="text-[#a3b8ab]">{flash.nflTeam}</span>}
             </div>
           </div>
         </div>
@@ -352,11 +352,11 @@ export default function DraftPickPage() {
         <div className="min-w-0 flex-1">
           <h1
             className="text-xl sm:text-2xl font-black text-white truncate"
-            style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}
+            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
           >
             MAKE YOUR PICK
           </h1>
-          <p className="text-[#8a95a8] text-xs sm:text-sm truncate">
+          <p className="text-[#a3b8ab] text-xs sm:text-sm truncate">
             {myTeam?.teamName}
             {draftState.isTrial && <span className="ml-2 text-yellow-400 font-semibold">🧪 TRIAL</span>}
           </p>
@@ -364,18 +364,18 @@ export default function DraftPickPage() {
         <div className="flex items-center gap-3 flex-wrap justify-end">
           {myNextSlot && (
             <div className="text-right">
-              <div className="text-[10px] uppercase tracking-widest text-[#8a95a8]">Your next pick</div>
-              <div className="text-lg font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif' }}>
+              <div className="text-[10px] uppercase tracking-widest text-[#a3b8ab]">Your next pick</div>
+              <div className="text-lg font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>
                 R{myNextSlot.round} · Pick {myNextSlot.slot}
               </div>
               {myNextSlot.picksUntil > 0 && (
-                <div className="text-xs text-[#8a95a8]">{myNextSlot.picksUntil} pick{myNextSlot.picksUntil === 1 ? '' : 's'} away</div>
+                <div className="text-xs text-[#a3b8ab]">{myNextSlot.picksUntil} pick{myNextSlot.picksUntil === 1 ? '' : 's'} away</div>
               )}
             </div>
           )}
           <button
             onClick={() => setTradeOpen(true)}
-            className="px-4 py-2 text-sm font-semibold bg-[#4da6ff]/15 text-[#4da6ff] border border-[#4da6ff]/40 rounded-xl hover:bg-[#4da6ff]/25 relative"
+            className="px-4 py-2 text-sm font-semibold bg-[#7ec3ea]/15 text-[#7ec3ea] border border-[#7ec3ea]/40 rounded-xl hover:bg-[#7ec3ea]/25 relative"
           >
             🔄 Propose Trade
             {incomingPending.length > 0 && (
@@ -399,15 +399,15 @@ export default function DraftPickPage() {
                   📩 Incoming Trade from {from?.teamName || 'Unknown'}
                 </div>
                 <div className="text-sm text-white mb-1">
-                  <span className="text-[#8a95a8]">They send:</span> {fmt(t.fromAssets)}
+                  <span className="text-[#a3b8ab]">They send:</span> {fmt(t.fromAssets)}
                 </div>
                 <div className="text-sm text-white mb-3">
-                  <span className="text-[#8a95a8]">You send:</span> {fmt(t.toAssets)}
+                  <span className="text-[#a3b8ab]">You send:</span> {fmt(t.toAssets)}
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleAcceptIncoming(t.id)}
-                    className="flex-1 px-4 py-2 bg-[#00e5a0] text-black text-sm font-bold rounded-xl hover:bg-[#00ffb3]"
+                    className="flex-1 px-4 py-2 bg-[#e3a83d] text-black text-sm font-bold rounded-xl hover:bg-[#f0bd5a]"
                   >
                     ✅ Accept
                   </button>
@@ -431,14 +431,14 @@ export default function DraftPickPage() {
             const to = teams.find(x => x.rosterId === t.toRosterId);
             const fmt = (as) => (as || []).map(a => a.type === 'pick' ? a.label : `${a.name} (${a.position})`).join(', ') || '—';
             return (
-              <div key={t.id} className="bg-[#1a1f27] border border-[#2a3040] rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+              <div key={t.id} className="bg-[#183026] border border-[#284636] rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
                 <div className="text-xs flex-1 min-w-[200px]">
-                  <span className="text-[#8a95a8] uppercase tracking-wider text-[10px] font-bold">Pending to {to?.teamName}:</span>{' '}
+                  <span className="text-[#a3b8ab] uppercase tracking-wider text-[10px] font-bold">Pending to {to?.teamName}:</span>{' '}
                   <span className="text-white">{fmt(t.fromAssets)} ↔ {fmt(t.toAssets)}</span>
                 </div>
                 <button
                   onClick={() => handleCancelOutgoing(t.id)}
-                  className="px-3 py-1 bg-[#1a1f27] text-[#8a95a8] border border-[#2a3040] text-xs font-semibold rounded-lg hover:text-white"
+                  className="px-3 py-1 bg-[#183026] text-[#a3b8ab] border border-[#284636] text-xs font-semibold rounded-lg hover:text-white"
                 >
                   Cancel
                 </button>
@@ -452,31 +452,31 @@ export default function DraftPickPage() {
         <div className={`rounded-2xl border-2 p-5 ${
           timerDanger
             ? 'bg-yellow-500/10 border-yellow-500/60 animate-pulse'
-            : 'bg-[#00e5a0]/10 border-[#00e5a0]/40'
+            : 'bg-[#e3a83d]/10 border-[#e3a83d]/40'
         }`}>
           <div className="flex items-center justify-between flex-wrap gap-3">
             <div>
-              <div className="text-[10px] uppercase tracking-widest text-[#00e5a0]">You're on the clock!</div>
+              <div className="text-[10px] uppercase tracking-widest text-[#e3a83d]">You're on the clock!</div>
               <div
                 className="text-2xl font-black text-white"
-                style={{ fontFamily: 'Bebas Neue, sans-serif' }}
+                style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}
               >
                 R{currentSlot.round} · Pick {currentSlot.slot} (Overall #{currentSlot.pickIndex + 1})
               </div>
               {originalTeam && (
-                <div className="text-xs text-[#ff6b35]">via trade from {originalTeam.teamName}</div>
+                <div className="text-xs text-[#ff7a45]">via trade from {originalTeam.teamName}</div>
               )}
             </div>
             <div className="text-center">
               <div
                 className={`text-5xl font-black tabular-nums ${
-                  timerDanger ? 'text-yellow-400' : 'text-[#00e5a0]'
+                  timerDanger ? 'text-yellow-400' : 'text-[#e3a83d]'
                 }`}
-                style={{ fontFamily: 'Bebas Neue, sans-serif' }}
+                style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}
               >
                 {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
               </div>
-              <div className="text-[10px] text-[#8a95a8] uppercase tracking-widest">
+              <div className="text-[10px] text-[#a3b8ab] uppercase tracking-widest">
                 {clockSecs}s on the clock
               </div>
             </div>
@@ -488,10 +488,10 @@ export default function DraftPickPage() {
             disabled={!selected || submitting}
             className={`mt-4 w-full py-4 text-lg font-black rounded-xl transition-all ${
               selected && !submitting
-                ? 'bg-[#00e5a0] text-black hover:bg-[#00ffb3] active:bg-[#00cc8f] shadow-lg shadow-[#00e5a0]/30'
-                : 'bg-[#1a1f27] text-[#4a5568] cursor-not-allowed'
+                ? 'bg-[#e3a83d] text-black hover:bg-[#f0bd5a] active:bg-[#cf9530] shadow-lg shadow-[#e3a83d]/30'
+                : 'bg-[#183026] text-[#6f8a7b] cursor-not-allowed'
             }`}
-            style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}
+            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
           >
             {submitting
               ? 'SUBMITTING…'
@@ -502,30 +502,30 @@ export default function DraftPickPage() {
           {error && <div className="text-xs text-red-400 mt-2 text-center">{error}</div>}
         </div>
       ) : (
-        <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-5">
-          <div className="text-[10px] uppercase tracking-widest text-[#8a95a8] mb-1">Waiting for</div>
-          <div className="text-xl font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif' }}>
+        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-5">
+          <div className="text-[10px] uppercase tracking-widest text-[#a3b8ab] mb-1">Waiting for</div>
+          <div className="text-xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>
             {currentSlot
               ? teams.find(t => t.rosterId === currentSlot.currentRosterId)?.teamName
               : '—'
             }
           </div>
-          <div className="text-xs text-[#8a95a8]">
+          <div className="text-xs text-[#a3b8ab]">
             {currentSlot && `R${currentSlot.round} · Pick ${currentSlot.slot} · ${remaining}s remaining`}
           </div>
         </div>
       )}
 
       {/* Player list */}
-      <div className="bg-[#111418] border border-[#2a3040] rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 border-b border-[#2a3040] space-y-2">
+      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
+        <div className="px-4 sm:px-5 py-3 border-b border-[#284636] space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-white text-sm">Available Players</h2>
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Search..."
-              className="bg-[#1a1f27] border border-[#2a3040] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#00e5a0] w-32 sm:w-48"
+              className="bg-[#183026] border border-[#284636] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#e3a83d] w-32 sm:w-48"
             />
           </div>
           <div className="flex gap-1.5 flex-wrap">
@@ -534,15 +534,15 @@ export default function DraftPickPage() {
                 key={p}
                 onClick={() => setPosFilter(p)}
                 className={`px-2.5 py-1 rounded text-[11px] font-semibold ${
-                  posFilter === p ? 'bg-[#00e5a0] text-black' : 'bg-[#1a1f27] text-[#8a95a8]'
+                  posFilter === p ? 'bg-[#e3a83d] text-black' : 'bg-[#183026] text-[#a3b8ab]'
                 }`}
               >{p}</button>
             ))}
           </div>
         </div>
-        <div className="max-h-96 overflow-y-auto divide-y divide-[#2a3040]">
+        <div className="max-h-96 overflow-y-auto divide-y divide-[#284636]">
           {available.length === 0 ? (
-            <div className="px-5 py-6 text-center text-[#4a5568] text-sm">No players available</div>
+            <div className="px-5 py-6 text-center text-[#6f8a7b] text-sm">No players available</div>
           ) : available.map(p => {
             const isSel = selected?.id === p.id;
             return (
@@ -553,13 +553,13 @@ export default function DraftPickPage() {
                   isSel ? posBoxOn(p.position) : `${posBox(p.position)} hover:brightness-125`
                 }`}
               >
-                <span className="text-[10px] font-bold text-[#4a5568] w-10 text-right">#{p.adp || '—'}</span>
+                <span className="text-[10px] font-bold text-[#6f8a7b] w-10 text-right">#{p.adp || '—'}</span>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-9 text-center ${posPill(p.position)}`}>
                   {p.position}
                 </span>
                 <span className="flex-1 text-sm text-white truncate">{p.name}</span>
-                <span className="text-xs text-[#8a95a8] w-10 text-right">{p.team || 'FA'}</span>
-                {isSel && <span className="text-[#00e5a0] text-sm">✓</span>}
+                <span className="text-xs text-[#a3b8ab] w-10 text-right">{p.team || 'FA'}</span>
+                {isSel && <span className="text-[#e3a83d] text-sm">✓</span>}
               </button>
             );
           })}
@@ -567,26 +567,26 @@ export default function DraftPickPage() {
       </div>
 
       {isOnTheClock && (
-        <div className="sticky bottom-0 bg-[#111418]/95 backdrop-blur border-t-2 border-[#00e5a0]/40 -mx-4 md:-mx-8 px-4 md:px-8 py-4 flex items-center gap-3 shadow-2xl">
+        <div className="sticky bottom-0 bg-[#11231a]/95 backdrop-blur border-t-2 border-[#e3a83d]/40 -mx-4 md:-mx-8 px-4 md:px-8 py-4 flex items-center gap-3 shadow-2xl">
           <div className="flex-1 min-w-0">
             {selected ? (
               <div>
                 <div className="flex items-center gap-2">
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${posPill(selected.position)}`}>{selected.position}</span>
                   <span className="text-sm font-semibold text-white truncate">{selected.name}</span>
-                  <span className="text-xs text-[#8a95a8]">{selected.team || 'FA'}</span>
+                  <span className="text-xs text-[#a3b8ab]">{selected.team || 'FA'}</span>
                 </div>
                 {error && <div className="text-xs text-red-400 mt-1">{error}</div>}
               </div>
             ) : (
-              <span className="text-sm text-[#8a95a8]">Tap a player above ↑</span>
+              <span className="text-sm text-[#a3b8ab]">Tap a player above ↑</span>
             )}
           </div>
           <button
             onClick={handleSubmit}
             disabled={!selected || submitting}
-            className="px-6 py-4 bg-[#00e5a0] text-black text-base font-black rounded-xl hover:bg-[#00ffb3] active:bg-[#00cc8f] disabled:opacity-30 disabled:cursor-not-allowed shadow-lg shadow-[#00e5a0]/30 shrink-0"
-            style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}
+            className="px-6 py-4 bg-[#e3a83d] text-black text-base font-black rounded-xl hover:bg-[#f0bd5a] active:bg-[#cf9530] disabled:opacity-30 disabled:cursor-not-allowed shadow-lg shadow-[#e3a83d]/30 shrink-0"
+            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
           >
             {submitting ? 'SUBMITTING…' : 'SUBMIT →'}
           </button>
@@ -594,7 +594,7 @@ export default function DraftPickPage() {
       )}
 
       {/* Propose-trade modal. Reuses store.validateTrade for the same rules
-          that govern normal trades (player/2026-pick count balance, per-year
+          that govern normal trades (player/current-year-pick count balance, per-year
           future-pick balance). Once accepted by the counterparty, the draft
           order rebuilds automatically. */}
       {tradeOpen && (
@@ -603,28 +603,28 @@ export default function DraftPickPage() {
           onClick={closeTradeModal}
         >
           <div
-            className="bg-[#111418] border border-[#2a3040] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
+            className="bg-[#11231a] border border-[#284636] rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 bg-[#111418] border-b border-[#2a3040] px-5 py-3 flex items-center justify-between">
-              <h2 className="text-lg font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif' }}>
+            <div className="sticky top-0 bg-[#11231a] border-b border-[#284636] px-5 py-3 flex items-center justify-between">
+              <h2 className="text-lg font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>
                 🔄 PROPOSE IN-DRAFT TRADE
               </h2>
               <button
                 onClick={closeTradeModal}
-                className="px-3 py-1 text-xs text-[#8a95a8] border border-[#2a3040] rounded-lg hover:text-white"
+                className="px-3 py-1 text-xs text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-white"
               >
                 Close
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <div className="text-xs text-[#8a95a8]">
-                Same rules as any other trade: players + 2026 picks must balance by total count, 2027+ picks balance per year.
+              <div className="text-xs text-[#a3b8ab]">
+                Same rules as any other trade: players + {YEARS[0]} picks must balance by total count, {YEARS[1]}+ picks balance per year.
                 Once accepted, the draft order updates live.
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#8a95a8] mb-2">
+                <label className="block text-[10px] font-bold uppercase tracking-widest text-[#a3b8ab] mb-2">
                   Trade With
                 </label>
                 <select
@@ -634,7 +634,7 @@ export default function DraftPickPage() {
                     setTradeTheirs([]);
                     setTradeResult(null);
                   }}
-                  className="w-full bg-[#0a0c10] border border-[#2a3040] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00e5a0]"
+                  className="w-full bg-[#0c1a13] border border-[#284636] rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d]"
                 >
                   <option value="">— Select a team —</option>
                   {otherTeams.map(t => (
@@ -646,13 +646,13 @@ export default function DraftPickPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="bg-[#0a0c10] border border-[#2a3040] rounded-xl p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#00e5a0] mb-2">
+                <div className="bg-[#0c1a13] border border-[#284636] rounded-xl p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#e3a83d] mb-2">
                     You Send
                   </div>
                   <div className="space-y-1 max-h-64 overflow-y-auto">
                     {allMine.length === 0 && (
-                      <div className="text-xs text-[#4a5568] py-2">You have no tradable assets</div>
+                      <div className="text-xs text-[#6f8a7b] py-2">You have no tradable assets</div>
                     )}
                     {allMine.map(a => {
                       const on = tradeMine.some(x => x.id === a.id);
@@ -663,16 +663,16 @@ export default function DraftPickPage() {
                           type="button"
                           onClick={() => toggleMine(a)}
                           className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left border text-xs ${
-                            on ? 'bg-[#00e5a0]/10 border-[#00e5a0]/40' : 'bg-transparent border-[#2a3040] hover:border-[#3a4455]'
+                            on ? 'bg-[#e3a83d]/10 border-[#e3a83d]/40' : 'bg-transparent border-[#284636] hover:border-[#3a5c4a]'
                           }`}
                         >
                           <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center shrink-0 ${
-                            on ? 'border-[#00e5a0] bg-[#00e5a0]' : 'border-[#2a3040]'
+                            on ? 'border-[#e3a83d] bg-[#e3a83d]' : 'border-[#284636]'
                           }`}>
                             {on && <span className="text-black text-[9px] font-bold">✓</span>}
                           </span>
                           <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
-                            isPick ? 'bg-[#4da6ff]/10 text-[#4da6ff] border-[#4da6ff]/30' : posPill(a.position)
+                            isPick ? 'bg-[#7ec3ea]/10 text-[#7ec3ea] border-[#7ec3ea]/30' : posPill(a.position)
                           }`}>
                             {isPick ? 'PICK' : a.position}
                           </span>
@@ -685,16 +685,16 @@ export default function DraftPickPage() {
                   </div>
                 </div>
 
-                <div className="bg-[#0a0c10] border border-[#2a3040] rounded-xl p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#4da6ff] mb-2">
+                <div className="bg-[#0c1a13] border border-[#284636] rounded-xl p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#7ec3ea] mb-2">
                     You Receive
                   </div>
                   {!tradeTargetId ? (
-                    <div className="text-xs text-[#4a5568] py-2">Pick a team first</div>
+                    <div className="text-xs text-[#6f8a7b] py-2">Pick a team first</div>
                   ) : (
                     <div className="space-y-1 max-h-64 overflow-y-auto">
                       {allTheirs.length === 0 && (
-                        <div className="text-xs text-[#4a5568] py-2">No tradable assets</div>
+                        <div className="text-xs text-[#6f8a7b] py-2">No tradable assets</div>
                       )}
                       {allTheirs.map(a => {
                         const on = tradeTheirs.some(x => x.id === a.id);
@@ -705,16 +705,16 @@ export default function DraftPickPage() {
                             type="button"
                             onClick={() => toggleTheirs(a)}
                             className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-left border text-xs ${
-                              on ? 'bg-[#4da6ff]/10 border-[#4da6ff]/40' : 'bg-transparent border-[#2a3040] hover:border-[#3a4455]'
+                              on ? 'bg-[#7ec3ea]/10 border-[#7ec3ea]/40' : 'bg-transparent border-[#284636] hover:border-[#3a5c4a]'
                             }`}
                           >
                             <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center shrink-0 ${
-                              on ? 'border-[#4da6ff] bg-[#4da6ff]' : 'border-[#2a3040]'
+                              on ? 'border-[#7ec3ea] bg-[#7ec3ea]' : 'border-[#284636]'
                             }`}>
                               {on && <span className="text-black text-[9px] font-bold">✓</span>}
                             </span>
                             <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
-                              isPick ? 'bg-[#4da6ff]/10 text-[#4da6ff] border-[#4da6ff]/30' : posPill(a.position)
+                              isPick ? 'bg-[#7ec3ea]/10 text-[#7ec3ea] border-[#7ec3ea]/30' : posPill(a.position)
                             }`}>
                               {isPick ? 'PICK' : a.position}
                             </span>
@@ -735,13 +735,13 @@ export default function DraftPickPage() {
                 </div>
               )}
               {liveValidation && liveValidation.valid && (
-                <div className="bg-[#00e5a0]/10 border border-[#00e5a0]/30 rounded-xl px-3 py-2 text-xs text-[#00e5a0]">
+                <div className="bg-[#e3a83d]/10 border border-[#e3a83d]/30 rounded-xl px-3 py-2 text-xs text-[#e3a83d]">
                   ✓ Trade is balanced — ready to propose
                 </div>
               )}
 
               {tradeResult && tradeResult.success && (
-                <div className="bg-[#00e5a0]/15 border border-[#00e5a0]/40 rounded-xl px-3 py-2 text-xs text-[#00e5a0]">
+                <div className="bg-[#e3a83d]/15 border border-[#e3a83d]/40 rounded-xl px-3 py-2 text-xs text-[#e3a83d]">
                   ✓ Proposal sent. The other team will see it on their Draft Pick tab.
                 </div>
               )}
@@ -754,7 +754,7 @@ export default function DraftPickPage() {
               <div className="flex gap-2 pt-2">
                 <button
                   onClick={closeTradeModal}
-                  className="px-4 py-2 text-sm text-[#8a95a8] border border-[#2a3040] rounded-xl hover:text-white"
+                  className="px-4 py-2 text-sm text-[#a3b8ab] border border-[#284636] rounded-xl hover:text-white"
                 >
                   Cancel
                 </button>
@@ -767,7 +767,7 @@ export default function DraftPickPage() {
                     (liveValidation && !liveValidation.valid) ||
                     tradeSubmitting
                   }
-                  className="flex-1 px-4 py-2.5 bg-[#4da6ff] text-black text-sm font-bold rounded-xl hover:bg-[#5ab3ff] disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="flex-1 px-4 py-2.5 bg-[#7ec3ea] text-black text-sm font-bold rounded-xl hover:bg-[#98d0f0] disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   {tradeSubmitting ? 'Sending…' : 'Propose Trade →'}
                 </button>

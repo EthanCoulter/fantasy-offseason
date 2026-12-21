@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import { supabase, TABLES } from './utils/supabase';
 
-export const LEAGUE_ID = '1250556742954135552';
+import { SEASON, LEAGUE_ID, LEAGUE_NAME } from './season';
+export { SEASON, LEAGUE_ID, LEAGUE_NAME };
+
 export const ROUNDS = 14;
-export const YEARS = [2026, 2027];
+// Current draft year first, then the future year whose picks can be traded.
+export const YEARS = [SEASON, SEASON + 1];
 
 // Once a team has this many roster spots filled (keepers + drafted players),
 // the live draft skips their remaining picks. Set on the league side to match
@@ -56,7 +59,7 @@ export function validateTrade(sideA, sideB) {
   if (sideA.length === 0) errors.push('You must send at least one asset');
   if (sideB.length === 0) errors.push('You must receive at least one asset');
 
-  // Players + current-year (2026) picks must balance as a combined total count
+  // Players + current-year picks must balance as a combined total count
   const aCurrentCount =
     sideA.filter(a => a.type === 'player').length +
     sideA.filter(a => a.type === 'pick' && a.year === currentYear).length;
@@ -227,11 +230,11 @@ export async function sendTestTradeAlert() {
       toTeam: 'TEST — Example Team B',
       fromAssets: [
         { type: 'player', name: 'Test RB (fake)', position: 'RB' },
-        { type: 'pick', label: '2026 R2.05' },
+        { type: 'pick', label: `${YEARS[0]} R2.05` },
       ],
       toAssets: [
         { type: 'player', name: 'Test WR (fake)', position: 'WR' },
-        { type: 'pick', label: '2026 R1.08' },
+        { type: 'pick', label: `${YEARS[0]} R1.08` },
       ],
     };
     const resp = await fetch('/api/discord-trade', {

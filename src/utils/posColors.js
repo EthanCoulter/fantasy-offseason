@@ -84,9 +84,9 @@ export const POS_BOX_ON = {
   SS: 'bg-pink-500/15 border-pink-500/60',
 };
 
-const NEUTRAL_PILL = 'bg-[#1a1f27] text-[#8a95a8] border-[#2a3040]';
-const NEUTRAL_BOX = 'bg-[#0a0c10] border-[#2a3040]';
-const NEUTRAL_BOX_ON = 'bg-[#1a1f27] border-[#3a4455]';
+const NEUTRAL_PILL = 'bg-[#183026] text-[#a3b8ab] border-[#284636]';
+const NEUTRAL_BOX = 'bg-[#0c1a13] border-[#284636]';
+const NEUTRAL_BOX_ON = 'bg-[#183026] border-[#3a5c4a]';
 
 export function posPill(pos) {
   return POS_PILL[pos] || NEUTRAL_PILL;

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import useStore, { validateTrade, calculateSlotImpact } from "../store";
+import useStore, { validateTrade, calculateSlotImpact, YEARS } from "../store";
 import { posPill, posBox, posBoxOn } from "../utils/posColors";
 
 function AssetBadge({ asset, onRemove }) {
@@ -8,7 +8,7 @@ function AssetBadge({ asset, onRemove }) {
     <div
       className={`flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border ${
         isPick
-          ? "bg-[#4da6ff]/10 border-[#4da6ff]/30 text-[#4da6ff]"
+          ? "bg-[#7ec3ea]/10 border-[#7ec3ea]/30 text-[#7ec3ea]"
           : posPill(asset.position)
       }`}
     >
@@ -28,20 +28,20 @@ function AssetBadge({ asset, onRemove }) {
 function AssetSelector({ assets, selected, onToggle, label, color }) {
   return (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-wider text-[#8a95a8] mb-2">
+      <div className="text-xs font-semibold uppercase tracking-wider text-[#a3b8ab] mb-2">
         {label}
       </div>
       <div className="space-y-1 max-h-56 overflow-y-auto">
         {assets.length === 0 && (
-          <div className="text-xs text-[#4a5568] py-2">No assets available</div>
+          <div className="text-xs text-[#6f8a7b] py-2">No assets available</div>
         )}
         {assets.map((asset) => {
           const isSelected = selected.some((s) => s.id === asset.id);
           const isPick = asset.type === "pick";
           const rowTint = isPick
             ? isSelected
-              ? "bg-[#4da6ff]/10 border-[#4da6ff]/40"
-              : "bg-[#0a0c10] border-[#2a3040] hover:border-[#3a4455]"
+              ? "bg-[#7ec3ea]/10 border-[#7ec3ea]/40"
+              : "bg-[#0c1a13] border-[#284636] hover:border-[#3a5c4a]"
             : isSelected
               ? posBoxOn(asset.position)
               : `${posBox(asset.position)} hover:brightness-125`;
@@ -55,9 +55,9 @@ function AssetSelector({ assets, selected, onToggle, label, color }) {
                 className={`w-4 h-4 rounded border-2 flex items-center justify-center shrink-0 ${
                   isSelected
                     ? color === "green"
-                      ? "border-[#00e5a0] bg-[#00e5a0]"
-                      : "border-[#4da6ff] bg-[#4da6ff]"
-                    : "border-[#2a3040]"
+                      ? "border-[#e3a83d] bg-[#e3a83d]"
+                      : "border-[#7ec3ea] bg-[#7ec3ea]"
+                    : "border-[#284636]"
                 }`}
               >
                 {isSelected && (
@@ -67,7 +67,7 @@ function AssetSelector({ assets, selected, onToggle, label, color }) {
               <span
                 className={`text-xs px-1.5 py-0.5 rounded font-semibold border ${
                   isPick
-                    ? "bg-[#4da6ff]/10 text-[#4da6ff] border-[#4da6ff]/20"
+                    ? "bg-[#7ec3ea]/10 text-[#7ec3ea] border-[#7ec3ea]/20"
                     : posPill(asset.position)
                 }`}
               >
@@ -77,7 +77,7 @@ function AssetSelector({ assets, selected, onToggle, label, color }) {
                 {isPick ? asset.label : asset.name}
               </span>
               {isPick && (
-                <span className="text-xs text-[#4a5568] ml-auto">
+                <span className="text-xs text-[#6f8a7b] ml-auto">
                   {asset.year}
                 </span>
               )}
@@ -96,51 +96,51 @@ function SlotImpactPanel({ myImpact, theirImpact, myTeamName, theirTeamName }) {
   if (!hasMyImpact && !hasTheirImpact) return null;
 
   return (
-    <div className="bg-[#ff6b35]/5 border border-[#ff6b35]/20 rounded-xl px-4 py-3 space-y-2">
-      <div className="text-xs font-semibold text-[#ff6b35] uppercase tracking-wider">
+    <div className="bg-[#ff7a45]/5 border border-[#ff7a45]/20 rounded-xl px-4 py-3 space-y-2">
+      <div className="text-xs font-semibold text-[#ff7a45] uppercase tracking-wider">
         🔥 Keeper Slots Burned
       </div>
       <div className="grid grid-cols-2 gap-3 text-xs">
         <div>
-          <div className="text-[#8a95a8] mb-1">{myTeamName || "You"}:</div>
+          <div className="text-[#a3b8ab] mb-1">{myTeamName || "You"}:</div>
           {hasMyImpact ? (
             <>
               {myImpact.offenseBurned > 0 && (
-                <div className="text-[#ff6b35]">
+                <div className="text-[#ff7a45]">
                   −{myImpact.offenseBurned} offense slot
                   {myImpact.offenseBurned > 1 ? "s" : ""}
                 </div>
               )}
               {myImpact.defenseBurned > 0 && (
-                <div className="text-[#ff6b35]">
+                <div className="text-[#ff7a45]">
                   −{myImpact.defenseBurned} defense slot
                   {myImpact.defenseBurned > 1 ? "s" : ""}
                 </div>
               )}
             </>
           ) : (
-            <div className="text-[#00e5a0]">No slots burned</div>
+            <div className="text-[#e3a83d]">No slots burned</div>
           )}
         </div>
         <div>
-          <div className="text-[#8a95a8] mb-1">{theirTeamName || "Them"}:</div>
+          <div className="text-[#a3b8ab] mb-1">{theirTeamName || "Them"}:</div>
           {hasTheirImpact ? (
             <>
               {theirImpact.offenseBurned > 0 && (
-                <div className="text-[#ff6b35]">
+                <div className="text-[#ff7a45]">
                   −{theirImpact.offenseBurned} offense slot
                   {theirImpact.offenseBurned > 1 ? "s" : ""}
                 </div>
               )}
               {theirImpact.defenseBurned > 0 && (
-                <div className="text-[#ff6b35]">
+                <div className="text-[#ff7a45]">
                   −{theirImpact.defenseBurned} defense slot
                   {theirImpact.defenseBurned > 1 ? "s" : ""}
                 </div>
               )}
             </>
           ) : (
-            <div className="text-[#00e5a0]">No slots burned</div>
+            <div className="text-[#e3a83d]">No slots burned</div>
           )}
         </div>
       </div>
@@ -245,15 +245,15 @@ export default function TradePage() {
           <h1
             className="text-xl sm:text-2xl font-black text-white"
             style={{
-              fontFamily: "Bebas Neue, sans-serif",
+              fontFamily: "'Big Shoulders Display', sans-serif",
               letterSpacing: "0.05em",
             }}
           >
             TRADE CENTER
           </h1>
-          <p className="text-[#8a95a8] text-xs sm:text-sm">
-            Only keepers tradable · Players + 2026 picks must balance in total
-            count · 2027+ picks must balance per year · Trading players for
+          <p className="text-[#a3b8ab] text-xs sm:text-sm">
+            Only keepers tradable · Players + {YEARS[0]} picks must balance in total
+            count · {YEARS[1]}+ picks must balance per year · Trading players for
             picks burns keeper slots
           </p>
         </div>
@@ -264,7 +264,7 @@ export default function TradePage() {
         )}
       </div>
 
-      <div className="flex gap-1 p-1 bg-[#111418] rounded-xl border border-[#2a3040] w-fit flex-wrap">
+      <div className="flex gap-1 p-1 bg-[#11231a] rounded-xl border border-[#284636] w-fit flex-wrap">
         {[
           { id: "propose", label: "Propose Trade" },
           {
@@ -291,8 +291,8 @@ export default function TradePage() {
             onClick={() => setActiveTab(tab.id)}
             className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${
               activeTab === tab.id
-                ? "bg-[#1a1f27] text-white shadow"
-                : "text-[#8a95a8] hover:text-white"
+                ? "bg-[#183026] text-white shadow"
+                : "text-[#a3b8ab] hover:text-white"
             }`}
           >
             {tab.label}
@@ -302,8 +302,8 @@ export default function TradePage() {
 
       {activeTab === "propose" ? (
         <div className="space-y-4">
-          <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-4 sm:p-5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#8a95a8] mb-2">
+          <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 sm:p-5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-[#a3b8ab] mb-2">
               Trade With
             </label>
             <select
@@ -313,7 +313,7 @@ export default function TradePage() {
                 setTheirSelected([]);
                 setTradeResult(null);
               }}
-              className="w-full bg-[#0a0c10] border border-[#2a3040] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#00e5a0] transition-colors"
+              className="w-full bg-[#0c1a13] border border-[#284636] rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-[#e3a83d] transition-colors"
             >
               <option value="">-- Select a team --</option>
               {otherTeams.map((t) => (
@@ -325,10 +325,10 @@ export default function TradePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-4 sm:p-5">
+            <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-white text-sm">You Send</h3>
-                <span className="text-xs text-[#00e5a0]">
+                <span className="text-xs text-[#e3a83d]">
                   {myTeam?.teamName}
                 </span>
               </div>
@@ -340,7 +340,7 @@ export default function TradePage() {
                 color="green"
               />
               {mySelected.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5 pt-3 border-t border-[#2a3040]">
+                <div className="mt-3 flex flex-wrap gap-1.5 pt-3 border-t border-[#284636]">
                   {mySelected.map((a) => (
                     <AssetBadge
                       key={a.id}
@@ -352,17 +352,17 @@ export default function TradePage() {
               )}
             </div>
 
-            <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-4 sm:p-5">
+            <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-white text-sm">
                   You Receive
                 </h3>
-                <span className="text-xs text-[#ff6b35]">
+                <span className="text-xs text-[#ff7a45]">
                   {targetTeam?.teamName || "Select a team"}
                 </span>
               </div>
               {!targetTeamId ? (
-                <div className="text-center py-8 text-[#4a5568] text-sm">
+                <div className="text-center py-8 text-[#6f8a7b] text-sm">
                   Select a team first
                 </div>
               ) : (
@@ -375,7 +375,7 @@ export default function TradePage() {
                 />
               )}
               {theirSelected.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5 pt-3 border-t border-[#2a3040]">
+                <div className="mt-3 flex flex-wrap gap-1.5 pt-3 border-t border-[#284636]">
                   {theirSelected.map((a) => (
                     <AssetBadge
                       key={a.id}
@@ -401,7 +401,7 @@ export default function TradePage() {
             <div
               className={`rounded-xl px-4 py-3 border text-sm ${
                 liveValidation.valid
-                  ? "bg-[#00e5a0]/5 border-[#00e5a0]/20 text-[#00e5a0]"
+                  ? "bg-[#e3a83d]/5 border-[#e3a83d]/20 text-[#e3a83d]"
                   : "bg-red-500/5 border-red-500/20 text-red-400"
               }`}
             >
@@ -432,7 +432,7 @@ export default function TradePage() {
           )}
 
           {tradeResult?.success && (
-            <div className="bg-[#00e5a0]/10 border border-[#00e5a0]/20 rounded-xl px-4 py-3 text-[#00e5a0] text-sm">
+            <div className="bg-[#e3a83d]/10 border border-[#e3a83d]/20 rounded-xl px-4 py-3 text-[#e3a83d] text-sm">
               ✓ Trade proposed! The other team can accept or reject on the Trade
               Board.
             </div>
@@ -446,7 +446,7 @@ export default function TradePage() {
               theirSelected.length === 0 ||
               (liveValidation && !liveValidation.valid)
             }
-            className="w-full py-3 bg-[#00e5a0] text-black font-semibold rounded-xl hover:bg-[#00ffb3] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="w-full py-3 bg-[#e3a83d] text-black font-semibold rounded-xl hover:bg-[#f0bd5a] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >
             Propose Trade →
           </button>
@@ -468,13 +468,13 @@ export default function TradePage() {
           return (
         <div className="space-y-3">
           {activeTab === "history" && (
-            <div className="text-xs text-[#8a95a8] px-1">
+            <div className="text-xs text-[#a3b8ab] px-1">
               All league-wide accepted trades — chronological view of every
               completed deal.
             </div>
           )}
           {visibleTrades.length === 0 ? (
-            <div className="bg-[#111418] border border-[#2a3040] rounded-2xl px-5 py-12 text-center text-[#4a5568] text-sm">
+            <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center text-[#6f8a7b] text-sm">
               {emptyMessage}
             </div>
           ) : (
@@ -491,9 +491,9 @@ export default function TradePage() {
               const statusColors = {
                 pending:
                   "bg-yellow-400/10 text-yellow-400 border-yellow-400/20",
-                accepted: "bg-[#00e5a0]/10 text-[#00e5a0] border-[#00e5a0]/20",
+                accepted: "bg-[#e3a83d]/10 text-[#e3a83d] border-[#e3a83d]/20",
                 rejected: "bg-red-500/10 text-red-400 border-red-500/20",
-                cancelled: "bg-[#2a3040] text-[#8a95a8] border-[#2a3040]",
+                cancelled: "bg-[#284636] text-[#a3b8ab] border-[#284636]",
               };
 
               const hasImpact =
@@ -506,14 +506,14 @@ export default function TradePage() {
               return (
                 <div
                   key={trade.id}
-                  className={`bg-[#111418] border rounded-2xl p-4 sm:p-5 ${isIncoming ? "border-yellow-400/30" : "border-[#2a3040]"}`}
+                  className={`bg-[#11231a] border rounded-2xl p-4 sm:p-5 ${isIncoming ? "border-yellow-400/30" : "border-[#284636]"}`}
                 >
                   <div className="flex items-start justify-between gap-4 mb-4">
                     <div className="flex items-center gap-1.5">
                       <span className="text-sm font-semibold text-white">
                         {fromTeam?.teamName}
                       </span>
-                      <span className="text-[#4a5568]">⇄</span>
+                      <span className="text-[#6f8a7b]">⇄</span>
                       <span className="text-sm font-semibold text-white">
                         {toTeam?.teamName}
                       </span>
@@ -524,7 +524,7 @@ export default function TradePage() {
                       >
                         {trade.status}
                       </span>
-                      <span className="text-xs text-[#4a5568]">
+                      <span className="text-xs text-[#6f8a7b]">
                         {new Date(trade.timestamp).toLocaleDateString()}
                       </span>
                     </div>
@@ -532,7 +532,7 @@ export default function TradePage() {
 
                   <div className="grid grid-cols-2 gap-4 mb-4">
                     <div>
-                      <div className="text-xs text-[#8a95a8] mb-1.5">
+                      <div className="text-xs text-[#a3b8ab] mb-1.5">
                         {fromTeam?.teamName} sends:
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -542,7 +542,7 @@ export default function TradePage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-xs text-[#8a95a8] mb-1.5">
+                      <div className="text-xs text-[#a3b8ab] mb-1.5">
                         {toTeam?.teamName} sends:
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -555,7 +555,7 @@ export default function TradePage() {
 
                   {hasImpact && (
                     <div className="grid grid-cols-2 gap-4 mb-4 text-[11px]">
-                      <div className="text-[#ff6b35]">
+                      <div className="text-[#ff7a45]">
                         {trade.fromSlotImpact.offenseBurned > 0 && (
                           <span>
                             🔥 {fromTeam?.teamName}: −
@@ -568,7 +568,7 @@ export default function TradePage() {
                           </span>
                         )}
                       </div>
-                      <div className="text-[#ff6b35]">
+                      <div className="text-[#ff7a45]">
                         {trade.toSlotImpact.offenseBurned > 0 && (
                           <span>
                             🔥 {toTeam?.teamName}: −
@@ -585,10 +585,10 @@ export default function TradePage() {
                   )}
 
                   {isIncoming && (
-                    <div className="flex gap-2 pt-3 border-t border-[#2a3040]">
+                    <div className="flex gap-2 pt-3 border-t border-[#284636]">
                       <button
                         onClick={() => updateTradeStatus(trade.id, "accepted")}
-                        className="px-5 py-2 bg-[#00e5a0] text-black text-sm font-semibold rounded-lg hover:bg-[#00ffb3] transition-colors"
+                        className="px-5 py-2 bg-[#e3a83d] text-black text-sm font-semibold rounded-lg hover:bg-[#f0bd5a] transition-colors"
                       >
                         Accept Trade
                       </button>
@@ -602,10 +602,10 @@ export default function TradePage() {
                   )}
 
                   {isOutgoing && (
-                    <div className="flex gap-2 pt-3 border-t border-[#2a3040]">
+                    <div className="flex gap-2 pt-3 border-t border-[#284636]">
                       <button
                         onClick={() => updateTradeStatus(trade.id, "cancelled")}
-                        className="px-5 py-2 bg-[#2a3040] text-[#8a95a8] text-sm font-semibold rounded-lg hover:bg-[#3a4455] transition-colors"
+                        className="px-5 py-2 bg-[#284636] text-[#a3b8ab] text-sm font-semibold rounded-lg hover:bg-[#3a5c4a] transition-colors"
                       >
                         Cancel Proposal
                       </button>

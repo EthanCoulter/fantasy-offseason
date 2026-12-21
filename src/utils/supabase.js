@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { TABLE_SUFFIX } from '../season';
 
 const SUPABASE_URL = process.env.REACT_APP_SUPABASE_URL || 'https://liooorggqkavoqrlodea.supabase.co';
 const SUPABASE_KEY = process.env.REACT_APP_SUPABASE_ANON_KEY || 'sb_publishable_M2LerfqlN6l0rl2u6KLtyw_AAD6sZkZ';
@@ -7,7 +8,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   realtime: { params: { eventsPerSecond: 10 } },
 });
 
-export const TABLES = {
+// Every table is scoped to the current draft year (see src/season.js).
+const BASE_TABLES = {
   rankings: 'rankings',
   keepers: 'keepers',
   slotsBurned: 'slots_burned',
@@ -18,6 +20,10 @@ export const TABLES = {
   draftState: 'draft_state',
   draftQueues: 'draft_queues',
 };
+
+export const TABLES = Object.fromEntries(
+  Object.entries(BASE_TABLES).map(([k, name]) => [k, `${name}${TABLE_SUFFIX}`])
+);
 
 // One-time setup for the draft table (run in Supabase SQL editor):
 //

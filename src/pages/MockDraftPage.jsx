@@ -55,25 +55,25 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4 pt-10 overflow-y-auto" onClick={onClose}>
-      <div className="w-full max-w-3xl bg-[#111418] border border-[#2a3040] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-[#2a3040] flex items-center justify-between">
+      <div className="w-full max-w-3xl bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
           <div>
             <h3 className="font-semibold text-white">Hypothetical Trade</h3>
-            <p className="text-[10px] text-[#4a5568]">
+            <p className="text-[10px] text-[#6f8a7b]">
               Mock draft only — does not affect real league keepers or picks
             </p>
           </div>
-          <button onClick={() => { reset(); onClose(); }} className="text-[#8a95a8] hover:text-white">✕</button>
+          <button onClick={() => { reset(); onClose(); }} className="text-[#a3b8ab] hover:text-white">✕</button>
         </div>
 
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#8a95a8] mb-1.5">Team A</label>
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#a3b8ab] mb-1.5">Team A</label>
               <select
                 value={sideAId}
                 onChange={e => { setSideAId(e.target.value); setSideASel([]); }}
-                className="w-full bg-[#0a0c10] border border-[#2a3040] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00e5a0]"
+                className="w-full bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d]"
               >
                 <option value="">-- Select --</option>
                 {teams.filter(t => String(t.rosterId) !== sideBId).map(t => (
@@ -82,11 +82,11 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
               </select>
             </div>
             <div>
-              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#8a95a8] mb-1.5">Team B</label>
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#a3b8ab] mb-1.5">Team B</label>
               <select
                 value={sideBId}
                 onChange={e => { setSideBId(e.target.value); setSideBSel([]); }}
-                className="w-full bg-[#0a0c10] border border-[#2a3040] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#4da6ff]"
+                className="w-full bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#7ec3ea]"
               >
                 <option value="">-- Select --</option>
                 {teams.filter(t => String(t.rosterId) !== sideAId).map(t => (
@@ -98,19 +98,19 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <div className="text-xs font-semibold text-[#00e5a0] mb-2">
+              <div className="text-xs font-semibold text-[#e3a83d] mb-2">
                 {teamA?.teamName || 'Team A'} sends
               </div>
-              <div className="max-h-64 overflow-y-auto space-y-1 bg-[#0a0c10] border border-[#2a3040] rounded-lg p-2">
+              <div className="max-h-64 overflow-y-auto space-y-1 bg-[#0c1a13] border border-[#284636] rounded-lg p-2">
                 {!sideAId ? (
-                  <div className="text-xs text-[#4a5568] py-2 px-2">Select a team first</div>
+                  <div className="text-xs text-[#6f8a7b] py-2 px-2">Select a team first</div>
                 ) : listA.length === 0 ? (
-                  <div className="text-xs text-[#4a5568] py-2 px-2">No assets</div>
+                  <div className="text-xs text-[#6f8a7b] py-2 px-2">No assets</div>
                 ) : listA.map(asset => {
                   const sel = sideASel.some(a => a.id === asset.id);
                   const isPick = asset.type === 'pick';
                   const rowTint = isPick
-                    ? sel ? 'bg-[#4da6ff]/10 border-[#4da6ff]/40' : 'bg-transparent border-transparent hover:bg-[#1a1f27]'
+                    ? sel ? 'bg-[#7ec3ea]/10 border-[#7ec3ea]/40' : 'bg-transparent border-transparent hover:bg-[#183026]'
                     : sel ? posBoxOn(asset.position) : `${posBox(asset.position)} hover:brightness-125`;
                   return (
                     <div
@@ -118,10 +118,10 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
                       onClick={() => toggle(sideASel, setSideASel)(asset)}
                       className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer border text-xs ${rowTint}`}
                     >
-                      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${sel ? 'bg-[#00e5a0] border-[#00e5a0]' : 'border-[#2a3040]'}`}>
+                      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${sel ? 'bg-[#e3a83d] border-[#e3a83d]' : 'border-[#284636]'}`}>
                         {sel && <span className="text-black text-[9px] font-bold">✓</span>}
                       </span>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold border ${isPick ? 'text-[#4da6ff] border-[#4da6ff]/20' : posPill(asset.position)}`}>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold border ${isPick ? 'text-[#7ec3ea] border-[#7ec3ea]/20' : posPill(asset.position)}`}>
                         {isPick ? 'PICK' : asset.position}
                       </span>
                       <span className="text-white truncate">
@@ -134,19 +134,19 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
             </div>
 
             <div>
-              <div className="text-xs font-semibold text-[#4da6ff] mb-2">
+              <div className="text-xs font-semibold text-[#7ec3ea] mb-2">
                 {teamB?.teamName || 'Team B'} sends
               </div>
-              <div className="max-h-64 overflow-y-auto space-y-1 bg-[#0a0c10] border border-[#2a3040] rounded-lg p-2">
+              <div className="max-h-64 overflow-y-auto space-y-1 bg-[#0c1a13] border border-[#284636] rounded-lg p-2">
                 {!sideBId ? (
-                  <div className="text-xs text-[#4a5568] py-2 px-2">Select a team first</div>
+                  <div className="text-xs text-[#6f8a7b] py-2 px-2">Select a team first</div>
                 ) : listB.length === 0 ? (
-                  <div className="text-xs text-[#4a5568] py-2 px-2">No assets</div>
+                  <div className="text-xs text-[#6f8a7b] py-2 px-2">No assets</div>
                 ) : listB.map(asset => {
                   const sel = sideBSel.some(a => a.id === asset.id);
                   const isPick = asset.type === 'pick';
                   const rowTint = isPick
-                    ? sel ? 'bg-[#4da6ff]/10 border-[#4da6ff]/40' : 'bg-transparent border-transparent hover:bg-[#1a1f27]'
+                    ? sel ? 'bg-[#7ec3ea]/10 border-[#7ec3ea]/40' : 'bg-transparent border-transparent hover:bg-[#183026]'
                     : sel ? posBoxOn(asset.position) : `${posBox(asset.position)} hover:brightness-125`;
                   return (
                     <div
@@ -154,10 +154,10 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
                       onClick={() => toggle(sideBSel, setSideBSel)(asset)}
                       className={`flex items-center gap-2 px-2 py-1.5 rounded cursor-pointer border text-xs ${rowTint}`}
                     >
-                      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${sel ? 'bg-[#4da6ff] border-[#4da6ff]' : 'border-[#2a3040]'}`}>
+                      <span className={`w-3.5 h-3.5 rounded border flex items-center justify-center shrink-0 ${sel ? 'bg-[#7ec3ea] border-[#7ec3ea]' : 'border-[#284636]'}`}>
                         {sel && <span className="text-black text-[9px] font-bold">✓</span>}
                       </span>
-                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold border ${isPick ? 'text-[#4da6ff] border-[#4da6ff]/20' : posPill(asset.position)}`}>
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold border ${isPick ? 'text-[#7ec3ea] border-[#7ec3ea]/20' : posPill(asset.position)}`}>
                         {isPick ? 'PICK' : asset.position}
                       </span>
                       <span className="text-white truncate">
@@ -173,7 +173,7 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
           {validation && (
             <div className={`rounded-lg px-3 py-2 border text-xs ${
               validation.valid
-                ? 'bg-[#00e5a0]/5 border-[#00e5a0]/20 text-[#00e5a0]'
+                ? 'bg-[#e3a83d]/5 border-[#e3a83d]/20 text-[#e3a83d]'
                 : 'bg-red-500/5 border-red-500/20 text-red-400'
             }`}>
               {validation.valid ? '✓ Trade is valid' : (
@@ -188,12 +188,12 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
           <div className="flex gap-2 justify-end">
             <button
               onClick={() => { reset(); onClose(); }}
-              className="px-4 py-2 text-xs text-[#8a95a8] hover:text-white border border-[#2a3040] rounded-lg"
+              className="px-4 py-2 text-xs text-[#a3b8ab] hover:text-white border border-[#284636] rounded-lg"
             >Cancel</button>
             <button
               onClick={handleSubmit}
               disabled={!sideAId || !sideBId || !validation || !validation.valid}
-              className="px-4 py-2 text-xs bg-[#4da6ff] text-black font-semibold rounded-lg hover:bg-[#6db8ff] disabled:opacity-30 disabled:cursor-not-allowed"
+              className="px-4 py-2 text-xs bg-[#7ec3ea] text-black font-semibold rounded-lg hover:bg-[#98d0f0] disabled:opacity-30 disabled:cursor-not-allowed"
             >Apply to Mock Draft</button>
           </div>
         </div>
@@ -234,18 +234,18 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
 
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4 pt-10" onClick={onClose}>
-      <div className="w-full max-w-2xl bg-[#111418] border border-[#2a3040] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-[#2a3040] flex items-center justify-between">
+      <div className="w-full max-w-2xl bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
           <h3 className="font-semibold text-white">{title}</h3>
-          <button onClick={onClose} className="text-[#8a95a8] hover:text-white">✕</button>
+          <button onClick={onClose} className="text-[#a3b8ab] hover:text-white">✕</button>
         </div>
-        <div className="px-5 py-3 border-b border-[#2a3040] space-y-2">
+        <div className="px-5 py-3 border-b border-[#284636] space-y-2">
           <input
             autoFocus
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search name or team..."
-            className="w-full bg-[#1a1f27] border border-[#2a3040] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00e5a0]"
+            className="w-full bg-[#183026] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d]"
           />
           <div className="flex gap-1.5 flex-wrap">
             {['ALL', 'OFF', 'QB', 'RB', 'WR', 'TE', 'K', 'IDP', 'DL', 'LB', 'DB'].map(p => (
@@ -254,14 +254,14 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
                 onClick={() => setPosFilter(p)}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
                   posFilter === p
-                    ? 'bg-[#00e5a0] text-black'
-                    : 'bg-[#1a1f27] text-[#8a95a8] hover:text-white'
+                    ? 'bg-[#e3a83d] text-black'
+                    : 'bg-[#183026] text-[#a3b8ab] hover:text-white'
                 }`}
               >{p}</button>
             ))}
           </div>
           <div className="flex items-center gap-2 pt-1">
-            <span className="text-[10px] uppercase tracking-wider text-[#4a5568]">Sort</span>
+            <span className="text-[10px] uppercase tracking-wider text-[#6f8a7b]">Sort</span>
             {[
               { id: 'adp', label: 'ADP' },
               { id: 'name', label: 'Name' },
@@ -271,28 +271,28 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
                 onClick={() => setSortBy(opt.id)}
                 className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
                   sortBy === opt.id
-                    ? 'bg-[#4da6ff]/20 text-[#4da6ff] border border-[#4da6ff]/40'
-                    : 'bg-[#1a1f27] text-[#8a95a8] hover:text-white border border-transparent'
+                    ? 'bg-[#7ec3ea]/20 text-[#7ec3ea] border border-[#7ec3ea]/40'
+                    : 'bg-[#183026] text-[#a3b8ab] hover:text-white border border-transparent'
                 }`}
               >{opt.label}</button>
             ))}
           </div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto divide-y divide-[#2a3040]">
+        <div className="max-h-[60vh] overflow-y-auto divide-y divide-[#284636]">
           {filtered.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-[#8a95a8]">No players found</div>
+            <div className="px-5 py-8 text-center text-sm text-[#a3b8ab]">No players found</div>
           ) : filtered.map(p => (
             <button
               key={p.id}
               onClick={() => { onSelect(p); onClose(); }}
-              className="w-full px-5 py-2.5 flex items-center gap-3 hover:bg-[#1a1f27] transition-colors text-left"
+              className="w-full px-5 py-2.5 flex items-center gap-3 hover:bg-[#183026] transition-colors text-left"
             >
-              <span className="text-[10px] font-bold text-[#4a5568] w-10 text-right">#{p.adp || '—'}</span>
+              <span className="text-[10px] font-bold text-[#6f8a7b] w-10 text-right">#{p.adp || '—'}</span>
               <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-9 text-center ${posPill(p.position)}`}>
                 {p.position}
               </span>
               <span className="flex-1 text-sm text-white truncate">{p.name}</span>
-              <span className="text-xs text-[#8a95a8] w-10 text-right">{p.team || 'FA'}</span>
+              <span className="text-xs text-[#a3b8ab] w-10 text-right">{p.team || 'FA'}</span>
             </button>
           ))}
         </div>
@@ -558,15 +558,15 @@ export default function MockDraftPage() {
 
   // Early states
   if (!rosterId) {
-    return <div className="text-[#8a95a8]">Mock Draft Board is for managers only.</div>;
+    return <div className="text-[#a3b8ab]">Mock Draft Board is for managers only.</div>;
   }
 
   const anyAssigned = Object.keys(draftPositions).length > 0;
   if (!anyAssigned) {
     return (
-      <div className="bg-[#111418] border border-[#2a3040] rounded-2xl px-5 py-12 text-center">
+      <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center">
         <div className="text-3xl mb-2">📋</div>
-        <div className="text-sm text-[#8a95a8]">The commissioner must assign draft positions before mock drafts are available.</div>
+        <div className="text-sm text-[#a3b8ab]">The commissioner must assign draft positions before mock drafts are available.</div>
       </div>
     );
   }
@@ -575,10 +575,10 @@ export default function MockDraftPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}>
+          <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
             MOCK DRAFT BOARD
           </h1>
-          <p className="text-[#8a95a8] text-sm">Private · PIN-protected</p>
+          <p className="text-[#a3b8ab] text-sm">Private · PIN-protected</p>
         </div>
         <PinScreen
           mode={hasBoard ? 'unlock' : 'create'}
@@ -610,64 +610,64 @@ export default function MockDraftPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-2xl font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}>
+          <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
             MOCK DRAFT BOARD
           </h1>
-          <p className="text-[#8a95a8] text-sm">
+          <p className="text-[#a3b8ab] text-sm">
             Your private prediction · {filledCount}/{slots.length} picks filled
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <div className="flex gap-1 p-1 bg-[#111418] rounded-xl border border-[#2a3040]">
+          <div className="flex gap-1 p-1 bg-[#11231a] rounded-xl border border-[#284636]">
             {YEARS.map(y => (
               <button
                 key={y}
                 onClick={() => setSelectedYear(y)}
                 className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
-                  selectedYear === y ? 'bg-[#1a1f27] text-white' : 'text-[#8a95a8] hover:text-white'
+                  selectedYear === y ? 'bg-[#183026] text-white' : 'text-[#a3b8ab] hover:text-white'
                 }`}
               >{y}</button>
             ))}
           </div>
           <button
             onClick={() => setMockTradeOpen(true)}
-            className="px-3 py-1.5 text-xs text-[#4da6ff] hover:text-white border border-[#4da6ff]/30 hover:border-[#4da6ff] bg-[#4da6ff]/10 rounded-xl transition-colors"
+            className="px-3 py-1.5 text-xs text-[#7ec3ea] hover:text-white border border-[#7ec3ea]/30 hover:border-[#7ec3ea] bg-[#7ec3ea]/10 rounded-xl transition-colors"
             title="Simulate a trade in this mock draft only (doesn't affect real league state)"
           >⇄ Hypothetical Trade</button>
           <button
             onClick={handleSaveAs}
             disabled={realPickCount === 0 && mockTrades.length === 0}
             title="Save the current board under a name so you can come back to it later"
-            className="px-3 py-1.5 text-xs text-[#00e5a0] hover:text-white border border-[#00e5a0]/30 hover:border-[#00e5a0] bg-[#00e5a0]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 text-xs text-[#e3a83d] hover:text-white border border-[#e3a83d]/30 hover:border-[#e3a83d] bg-[#e3a83d]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >💾 Save As…</button>
           <button
             onClick={() => setSavedPanelOpen(o => !o)}
             className={`px-3 py-1.5 text-xs border rounded-xl transition-colors ${
               savedPanelOpen
-                ? 'bg-[#1a1f27] text-white border-[#2a3040]'
-                : 'text-[#8a95a8] border-[#2a3040] hover:text-white'
+                ? 'bg-[#183026] text-white border-[#284636]'
+                : 'text-[#a3b8ab] border-[#284636] hover:text-white'
             }`}
             title="View / load / delete your saved mock drafts"
           >📚 Saved ({mySaved.length})</button>
           <button
             onClick={handleClearAll}
             disabled={realPickCount === 0}
-            className="px-3 py-1.5 text-xs text-[#ff6b35] hover:text-white border border-[#ff6b35]/30 hover:border-[#ff6b35] bg-[#ff6b35]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-3 py-1.5 text-xs text-[#ff7a45] hover:text-white border border-[#ff7a45]/30 hover:border-[#ff7a45] bg-[#ff7a45]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >Clear All</button>
           <button
             onClick={() => { setUnlocked(false); setPinError(''); }}
-            className="px-3 py-1.5 text-xs text-[#8a95a8] hover:text-white border border-[#2a3040] rounded-xl"
+            className="px-3 py-1.5 text-xs text-[#a3b8ab] hover:text-white border border-[#284636] rounded-xl"
           >🔒 Lock</button>
         </div>
       </div>
 
       {mockTrades.length > 0 && (
-        <div className="bg-[#4da6ff]/5 border border-[#4da6ff]/20 rounded-2xl p-4">
+        <div className="bg-[#7ec3ea]/5 border border-[#7ec3ea]/20 rounded-2xl p-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-semibold text-[#4da6ff] uppercase tracking-wider">
+            <div className="text-xs font-semibold text-[#7ec3ea] uppercase tracking-wider">
               🧪 Hypothetical Trades ({mockTrades.length})
             </div>
-            <div className="text-[10px] text-[#4a5568]">
+            <div className="text-[10px] text-[#6f8a7b]">
               Mock-only — does not affect real league
             </div>
           </div>
@@ -682,20 +682,20 @@ export default function MockDraftPage() {
               return (
                 <div
                   key={mt.id}
-                  className="flex items-center gap-2 text-xs bg-[#0a0c10] border border-[#2a3040] rounded-lg px-3 py-2"
+                  className="flex items-center gap-2 text-xs bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2"
                 >
                   <div className="flex-1">
                     <span className="text-white font-semibold">{fromTeam?.teamName}</span>
-                    <span className="text-[#4a5568]"> sends </span>
-                    <span className="text-[#00e5a0]">{fmt(mt.fromAssets)}</span>
-                    <span className="text-[#4a5568]"> to </span>
+                    <span className="text-[#6f8a7b]"> sends </span>
+                    <span className="text-[#e3a83d]">{fmt(mt.fromAssets)}</span>
+                    <span className="text-[#6f8a7b]"> to </span>
                     <span className="text-white font-semibold">{toTeam?.teamName}</span>
-                    <span className="text-[#4a5568]"> for </span>
-                    <span className="text-[#4da6ff]">{fmt(mt.toAssets)}</span>
+                    <span className="text-[#6f8a7b]"> for </span>
+                    <span className="text-[#7ec3ea]">{fmt(mt.toAssets)}</span>
                   </div>
                   <button
                     onClick={() => removeMockTrade(rosterId, mt.id)}
-                    className="text-[#4a5568] hover:text-red-400 text-sm px-1"
+                    className="text-[#6f8a7b] hover:text-red-400 text-sm px-1"
                     title="Undo this hypothetical"
                   >✕</button>
                 </div>
@@ -706,17 +706,17 @@ export default function MockDraftPage() {
       )}
 
       {savedPanelOpen && (
-        <div className="bg-[#00e5a0]/5 border border-[#00e5a0]/20 rounded-2xl p-4">
+        <div className="bg-[#e3a83d]/5 border border-[#e3a83d]/20 rounded-2xl p-4">
           <div className="flex items-center justify-between mb-2">
-            <div className="text-xs font-semibold text-[#00e5a0] uppercase tracking-wider">
+            <div className="text-xs font-semibold text-[#e3a83d] uppercase tracking-wider">
               📚 My Saved Mock Drafts ({mySaved.length})
             </div>
-            <div className="text-[10px] text-[#4a5568]">
+            <div className="text-[10px] text-[#6f8a7b]">
               Private to your team — only you see these
             </div>
           </div>
           {mySaved.length === 0 ? (
-            <div className="text-xs text-[#4a5568] py-2">
+            <div className="text-xs text-[#6f8a7b] py-2">
               You haven't saved any mock drafts yet. Build a board you like and click "💾 Save As…" to keep it.
             </div>
           ) : (
@@ -736,11 +736,11 @@ export default function MockDraftPage() {
                   // a few characters on a phone.
                   <div
                     key={sv.id}
-                    className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs bg-[#0a0c10] border border-[#2a3040] rounded-lg px-3 py-2"
+                    className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2"
                   >
                     <div className="flex-1 min-w-0 sm:pr-2">
                       <div className="text-sm font-semibold text-white break-words">{sv.name}</div>
-                      <div className="text-[10px] text-[#4a5568] mt-0.5">
+                      <div className="text-[10px] text-[#6f8a7b] mt-0.5">
                         {realCount} pick{realCount === 1 ? '' : 's'}
                         {tradeCount > 0 && ` · ${tradeCount} hypothetical trade${tradeCount === 1 ? '' : 's'}`}
                         {when && ` · saved ${when}`}
@@ -749,21 +749,21 @@ export default function MockDraftPage() {
                     <div className="flex flex-wrap gap-1.5 sm:gap-1.5 sm:shrink-0">
                       <button
                         onClick={() => handleLoadSaved(sv)}
-                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#4da6ff] border border-[#4da6ff]/30 rounded-lg hover:bg-[#4da6ff]/10"
+                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#7ec3ea] border border-[#7ec3ea]/30 rounded-lg hover:bg-[#7ec3ea]/10"
                         title="Load this save onto the working board (replaces current picks)"
                       >View / Load</button>
                       <button
                         onClick={() => handleOverwriteSaved(sv)}
-                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#00e5a0] border border-[#00e5a0]/30 rounded-lg hover:bg-[#00e5a0]/10"
+                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#e3a83d] border border-[#e3a83d]/30 rounded-lg hover:bg-[#e3a83d]/10"
                         title="Update this save with the current working board"
                       >Update</button>
                       <button
                         onClick={() => handleRenameSaved(sv)}
-                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#8a95a8] border border-[#2a3040] rounded-lg hover:text-white"
+                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-white"
                       >Rename</button>
                       <button
                         onClick={() => handleDeleteSaved(sv)}
-                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#8a95a8] border border-[#2a3040] rounded-lg hover:text-red-400 hover:border-red-400/40"
+                        className="flex-1 sm:flex-none px-2.5 py-1 text-[11px] font-semibold text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-red-400 hover:border-red-400/40"
                       >Delete</button>
                     </div>
                   </div>
@@ -774,19 +774,19 @@ export default function MockDraftPage() {
         </div>
       )}
 
-      <div className="bg-[#111418] border border-[#2a3040] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#2a3040] flex items-center justify-between">
+      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
+        <div className="px-5 py-3 border-b border-[#284636] flex items-center justify-between">
           <h2 className="font-semibold text-white text-sm">
             {selectedYear} Draft Predictions
             {!isCurrentMockYear && (
-              <span className="ml-2 text-[11px] text-[#4da6ff] font-normal">
+              <span className="ml-2 text-[11px] text-[#7ec3ea] font-normal">
                 round-only · no slot numbers yet
               </span>
             )}
           </h2>
-          <span className="text-xs text-[#8a95a8]">Click any slot to pick a player</span>
+          <span className="text-xs text-[#a3b8ab]">Click any slot to pick a player</span>
         </div>
-        <div className="divide-y divide-[#2a3040]">
+        <div className="divide-y divide-[#284636]">
           {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(round => {
             const roundSlots = isCurrentMockYear
               ? Array.from({ length: 12 }, (_, i) => i + 1).map(rank =>
@@ -796,14 +796,14 @@ export default function MockDraftPage() {
 
             return (
             <div key={round} className="px-5 py-3">
-              <div className="text-[10px] font-bold uppercase tracking-widest text-[#8a95a8] mb-2">Round {round}</div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-[#a3b8ab] mb-2">Round {round}</div>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                 {roundSlots.map((slot, idx) => {
                   if (!slot) {
                     return (
                       <div
                         key={`empty-${round}-${idx}`}
-                        className="rounded-lg border border-dashed border-[#2a3040] p-2 text-center text-[10px] text-[#4a5568]"
+                        className="rounded-lg border border-dashed border-[#284636] p-2 text-center text-[10px] text-[#6f8a7b]"
                       >
                         {round}.{String(idx + 1).padStart(2, '0')} —
                       </div>
@@ -816,7 +816,7 @@ export default function MockDraftPage() {
 
                   const slotFill = pick && player
                     ? posBoxOn(player.position)
-                    : 'bg-[#1a1f27] border-[#2a3040]';
+                    : 'bg-[#183026] border-[#284636]';
 
                   const slotLabel = isCurrentMockYear
                     ? `${round}.${String(slot.rank).padStart(2, '0')}`
@@ -829,18 +829,18 @@ export default function MockDraftPage() {
                       className={`group rounded-lg border p-2 text-left transition-all hover:border-white/40 ${slotFill}`}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-[#8a95a8]">
+                        <span className="text-[10px] font-bold text-[#a3b8ab]">
                           {slotLabel}
                         </span>
                         {pick && (
                           <span
                             onClick={(e) => { e.stopPropagation(); clearPick(slot); }}
-                            className="text-[10px] text-[#4a5568] hover:text-red-400"
+                            className="text-[10px] text-[#6f8a7b] hover:text-red-400"
                             title="Clear pick"
                           >✕</span>
                         )}
                       </div>
-                      <div className={`text-[9px] truncate ${isTraded ? 'text-[#ff6b35]' : 'text-[#4a5568]'}`}>
+                      <div className={`text-[9px] truncate ${isTraded ? 'text-[#ff7a45]' : 'text-[#6f8a7b]'}`}>
                         {isCurrentMockYear
                           ? (<>
                               {getTeamShort(slot.currentOwner)}
@@ -858,11 +858,11 @@ export default function MockDraftPage() {
                             <div className="text-xs font-semibold text-white truncate">{playerName}</div>
                             <div className="flex items-center gap-1 mt-0.5">
                               <span className={`text-[9px] font-bold px-1 rounded border ${posPill(player.position)}`}>{player.position}</span>
-                              <span className="text-[9px] text-[#8a95a8]">{player.team || 'FA'}</span>
+                              <span className="text-[9px] text-[#a3b8ab]">{player.team || 'FA'}</span>
                             </div>
                           </>
                         ) : (
-                          <div className="text-[11px] text-[#4a5568] italic">+ pick player</div>
+                          <div className="text-[11px] text-[#6f8a7b] italic">+ pick player</div>
                         )}
                       </div>
                     </button>

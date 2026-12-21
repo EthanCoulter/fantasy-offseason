@@ -128,13 +128,13 @@ export default function KeepersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl font-black text-white" style={{ fontFamily: 'Bebas Neue, sans-serif', letterSpacing: '0.05em' }}>
+        <h1 className="text-xl sm:text-2xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
           SELECT KEEPERS
         </h1>
-        <p className="text-[#8a95a8] text-xs sm:text-sm">
+        <p className="text-[#a3b8ab] text-xs sm:text-sm">
           Choose up to {maxOffense} offensive and {maxDefense} defensive player{maxDefense !== 1 ? 's' : ''} to keep
           {(bonusOffense > 0 || bonusDefense > 0) && (
-            <span className="text-[#4da6ff]">
+            <span className="text-[#7ec3ea]">
               {' '}· + {bonusOffense + bonusDefense} locked bonus slot{(bonusOffense + bonusDefense) > 1 ? 's' : ''} from trades
             </span>
           )}
@@ -148,9 +148,9 @@ export default function KeepersPage() {
       )}
 
       {hasBurnedSlots && (
-        <div className="bg-[#ff6b35]/10 border border-[#ff6b35]/30 rounded-xl px-4 py-3 text-[#ff6b35] text-sm">
+        <div className="bg-[#ff7a45]/10 border border-[#ff7a45]/30 rounded-xl px-4 py-3 text-[#ff7a45] text-sm">
           <div className="font-semibold mb-1">🔥 Burned slots from trades:</div>
-          <div className="text-xs text-[#ff6b35]/80">
+          <div className="text-xs text-[#ff7a45]/80">
             {burned.offense > 0 && <span>You've lost {burned.offense} offensive keeper slot{burned.offense > 1 ? 's' : ''}. </span>}
             {burned.defense > 0 && <span>You've lost {burned.defense} defensive keeper slot{burned.defense > 1 ? 's' : ''}. </span>}
             Max now: {maxOffense} offense, {maxDefense} defense.
@@ -160,13 +160,13 @@ export default function KeepersPage() {
 
       {/* Slots display */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-4">
+        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#8a95a8]">Offensive Keepers</span>
-            <span className="text-xs text-[#4a5568]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">Offensive Keepers</span>
+            <span className="text-xs text-[#6f8a7b]">
               {regularOffenseKeepers.length}/{maxOffense}
               {bonusOffense > 0 && (
-                <span className="text-[#4da6ff]"> + {bonusOffensePlayers.length}/{bonusOffense} bonus</span>
+                <span className="text-[#7ec3ea]"> + {bonusOffensePlayers.length}/{bonusOffense} bonus</span>
               )}
             </span>
           </div>
@@ -180,16 +180,16 @@ export default function KeepersPage() {
                   key={i}
                   className={`flex-1 basis-16 min-w-[56px] sm:min-w-[80px] h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                     isBurned
-                      ? 'border-[#ff6b35]/40 bg-[#ff6b35]/5 border-dashed'
+                      ? 'border-[#ff7a45]/40 bg-[#ff7a45]/5 border-dashed'
                       : p
                         ? `${posBoxOn(p.position)} border-solid`
-                        : 'border-[#2a3040] bg-[#0a0c10] border-dashed'
+                        : 'border-[#284636] bg-[#0c1a13] border-dashed'
                   }`}
                 >
                   {isBurned ? (
                     <>
-                      <span className="text-xs text-[#ff6b35]">🔥 BURNED</span>
-                      <span className="text-[10px] text-[#ff6b35]/60">traded away</span>
+                      <span className="text-xs text-[#ff7a45]">🔥 BURNED</span>
+                      <span className="text-[10px] text-[#ff7a45]/60">traded away</span>
                     </>
                   ) : p ? (
                     <>
@@ -197,7 +197,7 @@ export default function KeepersPage() {
                       <span className={`text-[10px] px-1.5 py-0.5 rounded mt-0.5 border ${posPill(p.position)}`}>{p.position}</span>
                     </>
                   ) : (
-                    <span className="text-[#4a5568] text-xs">Empty</span>
+                    <span className="text-[#6f8a7b] text-xs">Empty</span>
                   )}
                 </div>
               );
@@ -207,7 +207,7 @@ export default function KeepersPage() {
               return (
                 <div
                   key={`bonus-off-${id}`}
-                  className={`flex-1 basis-16 min-w-[56px] sm:min-w-[80px] h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center ${p ? posBoxOn(p.position) : 'border-[#4da6ff]/50 bg-[#4da6ff]/5'}`}
+                  className={`flex-1 basis-16 min-w-[56px] sm:min-w-[80px] h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center ${p ? posBoxOn(p.position) : 'border-[#7ec3ea]/50 bg-[#7ec3ea]/5'}`}
                   title="Bonus keeper — locked from trade"
                 >
                   {p ? (
@@ -216,7 +216,7 @@ export default function KeepersPage() {
                       <span className={`text-[10px] px-1.5 py-0.5 rounded mt-0.5 border ${posPill(p.position)}`}>{p.position}</span>
                     </>
                   ) : (
-                    <span className="text-[10px] text-[#4da6ff]">🔒 Bonus</span>
+                    <span className="text-[10px] text-[#7ec3ea]">🔒 Bonus</span>
                   )}
                 </div>
               );
@@ -224,13 +224,13 @@ export default function KeepersPage() {
           </div>
         </div>
 
-        <div className="bg-[#111418] border border-[#2a3040] rounded-2xl p-4">
+        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4">
           <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#8a95a8]">Defensive Keeper</span>
-            <span className="text-xs text-[#4a5568]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">Defensive Keeper</span>
+            <span className="text-xs text-[#6f8a7b]">
               {regularDefenseKeepers.length}/{maxDefense}
               {bonusDefense > 0 && (
-                <span className="text-[#4da6ff]"> + {bonusDefensePlayers.length}/{bonusDefense} bonus</span>
+                <span className="text-[#7ec3ea]"> + {bonusDefensePlayers.length}/{bonusDefense} bonus</span>
               )}
             </span>
           </div>
@@ -244,16 +244,16 @@ export default function KeepersPage() {
                   key={i}
                   className={`flex-1 h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center transition-all ${
                     isBurned
-                      ? 'border-[#ff6b35]/40 bg-[#ff6b35]/5 border-dashed'
+                      ? 'border-[#ff7a45]/40 bg-[#ff7a45]/5 border-dashed'
                       : p
                         ? `${posBoxOn(p.position)} border-solid`
-                        : 'border-[#2a3040] bg-[#0a0c10] border-dashed'
+                        : 'border-[#284636] bg-[#0c1a13] border-dashed'
                   }`}
                 >
                   {isBurned ? (
                     <>
-                      <span className="text-xs text-[#ff6b35]">🔥 BURNED</span>
-                      <span className="text-[10px] text-[#ff6b35]/60">traded away</span>
+                      <span className="text-xs text-[#ff7a45]">🔥 BURNED</span>
+                      <span className="text-[10px] text-[#ff7a45]/60">traded away</span>
                     </>
                   ) : p ? (
                     <>
@@ -261,7 +261,7 @@ export default function KeepersPage() {
                       <span className={`text-[10px] px-1.5 py-0.5 rounded mt-0.5 border ${posPill(p.position)}`}>{p.position}</span>
                     </>
                   ) : (
-                    <span className="text-[#4a5568] text-xs">Empty</span>
+                    <span className="text-[#6f8a7b] text-xs">Empty</span>
                   )}
                 </div>
               );
@@ -271,7 +271,7 @@ export default function KeepersPage() {
               return (
                 <div
                   key={`bonus-def-${id}`}
-                  className={`flex-1 h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center ${p ? posBoxOn(p.position) : 'border-[#4da6ff]/50 bg-[#4da6ff]/5'}`}
+                  className={`flex-1 h-14 rounded-xl border-2 flex flex-col items-center justify-center text-center ${p ? posBoxOn(p.position) : 'border-[#7ec3ea]/50 bg-[#7ec3ea]/5'}`}
                   title="Bonus keeper — locked from trade"
                 >
                   {p ? (
@@ -280,7 +280,7 @@ export default function KeepersPage() {
                       <span className={`text-[10px] px-1.5 py-0.5 rounded mt-0.5 border ${posPill(p.position)}`}>{p.position}</span>
                     </>
                   ) : (
-                    <span className="text-[10px] text-[#4da6ff]">🔒 Bonus</span>
+                    <span className="text-[10px] text-[#7ec3ea]">🔒 Bonus</span>
                   )}
                 </div>
               );
@@ -290,21 +290,21 @@ export default function KeepersPage() {
       </div>
 
       {/* Search + Player list */}
-      <div className="bg-[#111418] border border-[#2a3040] rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#2a3040] flex items-center gap-3">
+      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#284636] flex items-center gap-3">
           <input
             type="text"
             placeholder="Search players..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="flex-1 bg-[#0a0c10] border border-[#2a3040] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#00e5a0] transition-colors"
+            className="flex-1 bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d] transition-colors"
           />
-          <span className="text-xs text-[#8a95a8] whitespace-nowrap">{myPlayers.length} players</span>
+          <span className="text-xs text-[#a3b8ab] whitespace-nowrap">{myPlayers.length} players</span>
         </div>
 
-        <div className="divide-y divide-[#2a3040] max-h-[420px] overflow-y-auto">
+        <div className="divide-y divide-[#284636] max-h-[420px] overflow-y-auto">
           {myPlayers.length === 0 ? (
-            <div className="text-center py-10 text-[#4a5568] text-sm">
+            <div className="text-center py-10 text-[#6f8a7b] text-sm">
               {Object.keys(playerDB).length === 0 ? 'Loading player data...' : 'No players found'}
             </div>
           ) : (
@@ -322,7 +322,7 @@ export default function KeepersPage() {
                   onClick={() => !isBonus && canAdd && toggleKeeper(player)}
                   className={`flex items-center gap-4 px-4 py-3 transition-all ${
                     isBonus
-                      ? 'bg-[#4da6ff]/5 cursor-not-allowed'
+                      ? 'bg-[#7ec3ea]/5 cursor-not-allowed'
                       : isSelected
                         ? posBoxOn(player.position)
                         : canAdd
@@ -332,10 +332,10 @@ export default function KeepersPage() {
                 >
                   <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
                     isBonus
-                      ? 'border-[#4da6ff] bg-[#4da6ff]'
+                      ? 'border-[#7ec3ea] bg-[#7ec3ea]'
                       : isSelected
-                        ? 'border-[#00e5a0] bg-[#00e5a0]'
-                        : 'border-[#2a3040]'
+                        ? 'border-[#e3a83d] bg-[#e3a83d]'
+                        : 'border-[#284636]'
                   }`}>
                     {isBonus ? <span className="text-black text-xs font-bold">🔒</span>
                       : isSelected && <span className="text-black text-xs font-bold">✓</span>}
@@ -347,13 +347,13 @@ export default function KeepersPage() {
 
                   <div className="flex-1">
                     <div className="text-sm font-medium text-white">{player.name}</div>
-                    {player.nflTeam && <div className="text-xs text-[#4a5568]">{player.nflTeam}</div>}
+                    {player.nflTeam && <div className="text-xs text-[#6f8a7b]">{player.nflTeam}</div>}
                   </div>
 
                   {isBonus ? (
-                    <span className="text-[10px] text-[#4da6ff] font-semibold">🔒 BONUS LOCKED</span>
+                    <span className="text-[10px] text-[#7ec3ea] font-semibold">🔒 BONUS LOCKED</span>
                   ) : isSelected ? (
-                    <span className="text-[10px] text-[#00e5a0] font-semibold">KEEPER</span>
+                    <span className="text-[10px] text-[#e3a83d] font-semibold">KEEPER</span>
                   ) : null}
                 </div>
               );
@@ -363,15 +363,15 @@ export default function KeepersPage() {
       </div>
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-[#4a5568]">
+        <p className="text-xs text-[#6f8a7b]">
           {offSlots} offensive · {defSlots} defensive slot{defSlots !== 1 ? 's' : ''} remaining
         </p>
         <button
           onClick={handleSave}
           className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all ${
             saved
-              ? 'bg-[#00e5a0]/20 text-[#00e5a0] border border-[#00e5a0]/30'
-              : 'bg-[#00e5a0] text-black hover:bg-[#00ffb3]'
+              ? 'bg-[#e3a83d]/20 text-[#e3a83d] border border-[#e3a83d]/30'
+              : 'bg-[#e3a83d] text-black hover:bg-[#f0bd5a]'
           }`}
         >
           {saved ? '✓ Saved!' : 'Save Keepers'}

@@ -1,8 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Figtree:wght@400;500;600;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap');
 
 /* Belt-and-suspenders: lock the document to viewport width. Even if a
    stray child is a few pixels too wide we'd rather clip it than let the
@@ -13,10 +14,43 @@ html, body {
   -webkit-text-size-adjust: 100%;
 }
 
-body { background: #0a0c10; color: #e8edf5; font-family: 'DM Sans', sans-serif; }
+/* Turf: the base colour plus faint alternating mow bands, the way a field
+   looks under lights. Fixed so the stripes stay put while content scrolls. */
+body {
+  background-color: #0c1a13;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.018) 0 120px,
+    rgba(0, 0, 0, 0) 120px 240px
+  );
+  background-attachment: fixed;
+  color: #f3f0e4;
+  font-family: 'Figtree', sans-serif;
+  font-feature-settings: 'tnum' 1;
+}
+
+h1, h2, h3 { font-family: 'Big Shoulders Display', sans-serif; letter-spacing: 0.01em; }
+
+/* Sideline yard markers: short chalk hashes every 5 "yards" down an edge. */
+.yard-hashes {
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(243, 240, 228, 0.22) 0 2px,
+    transparent 2px 28px
+  );
+  background-size: 8px 100%;
+  background-repeat: no-repeat;
+  background-position: right top;
+}
+
+:focus-visible { outline: 2px solid #e3a83d; outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
 ::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: #111418; }
-::-webkit-scrollbar-thumb { background: #2a3040; border-radius: 3px; }
+::-webkit-scrollbar-track { background: #11231a; }
+::-webkit-scrollbar-thumb { background: #284636; border-radius: 3px; }
 
 /* iOS Safari auto-zooms any input whose computed font-size is < 16px and
    never zooms back out — that's the "stuck zoomed in" bug managers hit
@@ -51,7 +85,7 @@ body { background: #0a0c10; color: #e8edf5; font-family: 'DM Sans', sans-serif; 
 .animate-pick-shine { animation: pickShine 1.8s ease-in-out infinite; }
 
 @keyframes pickPulse {
-  0%, 100% { box-shadow: 0 0 60px 0 rgba(0, 229, 160, 0.35), 0 0 120px 0 rgba(77, 166, 255, 0.25); }
-  50%      { box-shadow: 0 0 90px 20px rgba(0, 229, 160, 0.45), 0 0 180px 30px rgba(77, 166, 255, 0.35); }
+  0%, 100% { box-shadow: 0 0 60px 0 rgba(227, 168, 61, 0.35), 0 0 120px 0 rgba(126, 195, 234, 0.25); }
+  50%      { box-shadow: 0 0 90px 20px rgba(227, 168, 61, 0.45), 0 0 180px 30px rgba(126, 195, 234, 0.35); }
 }
 .animate-pick-pulse { animation: pickPulse 1.8s ease-in-out infinite; }
