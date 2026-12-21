@@ -503,6 +503,16 @@ const EMPTY_LOTTERY = {
 export const LOTTERY_SIZE = 4;
 export const LOTTERY_SPIN_MS = 7000;
 
+// Who currently holds a team's own pick in a given round of the current
+// draft (it may have been traded). Returns a rosterId or null.
+export function pickHolder(teamAssets, originalRosterId, round = 1) {
+  for (const ta of Object.values(teamAssets || {})) {
+    const p = (ta?.picks || []).find(x => x.year === YEARS[0] && x.round === round && x.originalRosterId === originalRosterId);
+    if (p) return p.currentRosterId;
+  }
+  return null;
+}
+
 // Probability that each participant lands each pick, for a sequential draw
 // where the next pick is drawn from the remaining teams in proportion to
 // their odds. Returns matrix[participantIndex][pickIndex].
@@ -1531,7 +1541,18 @@ const useStore = create((set, get) => ({
     const { lottery, draftPositions } = get();
     if (lottery.results.length !== LOTTERY_SIZE) return { success: false, error: 'Finish the draw first.' };
     const next = { ...draftPositions };
-    lottery.results.forEach((rid, i) => { next[rid] = i + 1; });
+    const results = lottery.results;
+    // Slots the lottery teams are leaving (normally 1-4 already).
+    const freed = results.map(rid => next[rid]).filter(Boolean);
+    results.forEach((rid, i) => { next[rid] = i + 1; });
+    // If someone else was moved into slots 1-4 after the lottery started,
+    // hand them the slots the lottery teams vacated so no slot is shared.
+    const leftover = freed.filter(slot => slot > LOTTERY_SIZE);
+    Object.keys(next).forEach(key => {
+      const rid = Number(key);
+      if (!results.includes(rid) && next[rid] <= LOTTERY_SIZE) next[rid] = leftover.shift() ?? null;
+    });
+    Object.keys(next).forEach(key => { if (next[key] == null) delete next[key]; });
     await get().setAllDraftPositions(next);
     return get()._persistLottery({ applied: true });
   },

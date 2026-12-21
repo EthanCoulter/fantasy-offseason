@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import useStore, { YEARS } from '../store';
+import useStore, { YEARS, LOTTERY_SIZE } from '../store';
 import { downloadCsv, buildLeagueRosterCsv, buildDraftRecapCsv } from '../utils/csv';
-import { Page, Card, Button, PlayerRow, TeamAvatar, Segmented, cx } from '../components/ui';
+import { Page, Card, Button, PlayerRow, TeamAvatar, Segmented, Badge, cx } from '../components/ui';
 
 // The draft year comes from the league season, not the calendar (the offseason
 // for the 2027 draft runs while it is still 2026 on the calendar).
 const YEAR = YEARS[0];
 
 export default function LeaguePage() {
-  const { teams, getAssets, draftPositions, teamAssets, playerDB, draftState, draftOrder, getMaxKeeperSlots } = useStore();
+  const { teams, getAssets, draftPositions, teamAssets, playerDB, draftState, draftOrder, getMaxKeeperSlots, lottery } = useStore();
   const [expanded, setExpanded] = useState(null);
   const [sort, setSort] = useState('slot');
 
@@ -48,6 +48,28 @@ export default function LeaguePage() {
         />
         {draftHasPicks && <Button size="sm" variant="ghost" onClick={handleDownloadDraft}>Draft recap CSV</Button>}
       </div>
+
+      {lottery?.results?.length === LOTTERY_SIZE && (
+        <Card className="p-4">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-bold text-chalk">{YEAR} lottery</h2>
+            {lottery.applied ? <Badge tone="sky">In the draft order</Badge> : <Badge tone="gold">Waiting on commish</Badge>}
+          </div>
+          <div className="space-y-2">
+            {lottery.results.map((rid, i) => {
+              const team = teams.find(t => t.rosterId === rid);
+              return (
+                <div key={rid} className="flex items-center gap-3">
+                  <span className="w-6 text-center font-display text-xl font-black text-gold">{i + 1}</span>
+                  <TeamAvatar team={team} size={28} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-chalk">{team?.teamName}</span>
+                  {i === 0 && <span className="text-xs font-bold text-gold">Won the lottery</span>}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       <Card className="overflow-hidden">
         <div className="divide-y divide-white/[0.05]">

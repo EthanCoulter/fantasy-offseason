@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import useStore, { LOTTERY_SIZE, LOTTERY_SPIN_MS, lotteryProbabilities, SEASON, LEAGUE_NAME } from '../store';
+import useStore, { LOTTERY_SIZE, LOTTERY_SPIN_MS, lotteryProbabilities, pickHolder, SEASON, LEAGUE_NAME } from '../store';
 import { Page, Card, CardHeader, Button, Notice, TeamAvatar, toast, cx } from '../components/ui';
 
 // Wedge colors, one per lottery team (slot 1..4).
@@ -186,7 +186,7 @@ function Confetti({ burstKey }) {
 
 export default function LotteryPage() {
   const {
-    currentUser, teams, draftPositions, lottery,
+    currentUser, teams, draftPositions, lottery, teamAssets,
     setLotteryOdds, startLottery, spinLottery, applyLottery, resetLottery, setDraftPositionsFromStandings,
   } = useStore();
   const isCommish = !!currentUser?.isCommissioner;
@@ -351,6 +351,12 @@ export default function LotteryPage() {
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-display text-xl font-bold leading-tight text-chalk">{team.teamName}</div>
                   <div className="text-xs text-muted">Finished {ORDINAL(13 - fromSlot)}</div>
+                  {(() => {
+                    const holder = pickHolder(teamAssets, rid, 1);
+                    return holder && holder !== rid ? (
+                      <div className="truncate text-xs font-semibold text-flag">1st-rounder owned by {teamsById[holder]?.teamName}</div>
+                    ) : null;
+                  })()}
                 </div>
                 {moved !== 0 && (
                   <span className={cx('rounded-full px-2 py-1 text-xs font-bold', moved > 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-red-500/15 text-red-300')}>
