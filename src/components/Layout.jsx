@@ -248,7 +248,7 @@ export default function Layout() {
 
       {/* ---------- Page ---------- */}
       <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-5xl px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 md:px-8 md:pb-12 md:pt-8">
+        <div className={cx('mx-auto px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 md:px-8 md:pb-12 md:pt-8', (active === 'draftboard' || (active === 'draft' && draftPage === 'draftboard')) ? 'max-w-[1700px]' : 'max-w-5xl')}>
           {renderPage()}
         </div>
       </main>

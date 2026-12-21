@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
-import useStore, { ROUNDS, YEARS } from '../store';
-import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, cx } from '../components/ui';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import useStore, { ROUNDS, YEARS, projectDraftOrder } from '../store';
+import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, Button, cx } from '../components/ui';
+import BigBoard from '../components/BigBoard';
+import { LEAGUE_NAME } from '../season';
 import { usePodium, PLACE_CELL } from '../utils/podium';
 
 // Round-based view for future draft years (no commissioner slot numbers yet).
@@ -89,8 +91,9 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
 
 export default function DraftBoardPage() {
   const { byRoster: places } = usePodium();
-  const { teams, teamAssets, draftPositions, draftState, currentUser } = useStore();
+  const { teams, teamAssets, draftPositions, draftState, currentUser, draftOrder, keepers, bonusPlayers } = useStore();
   const [selectedYear, setSelectedYear] = useState(YEARS[0]);
+  const [tvMode, setTvMode] = useState(false);
   const [round, setRound] = useState(1);
   const isCurrentYear = selectedYear === YEARS[0];
   const me = currentUser?.rosterId;
@@ -118,9 +121,45 @@ export default function DraftBoardPage() {
     return m;
   }, [draftState?.picks]);
 
-  const teamById = id => teams.find(t => t.rosterId === id);
+  const teamById = useCallback(id => teams.find(t => t.rosterId === id), [teams]);
   const getTeamName = id => teamById(id)?.teamName || '—';
-  const getTeamShort = id => (teamById(id)?.teamName || '—').substring(0, 14);
+  const getTeamShort = useCallback(id => (teamById(id)?.teamName || '—').substring(0, 14), [teamById]);
+
+  // Who's on the clock and which slots get skipped (roster cap), same as the draft room.
+  const projection = useMemo(
+    () => projectDraftOrder(draftOrder, draftState?.picks || [], keepers, teams, bonusPlayers),
+    [draftOrder, draftState?.picks, keepers, teams, bonusPlayers]
+  );
+  const onClock = draftState?.isActive || (draftState?.picks || []).length ? projection.find(x => x.status === 'pending') || null : null;
+  const skipped = useMemo(() => new Set(projection.filter(x => x.status === 'skipped').map(x => `${x.round}_${x.slot}`)), [projection]);
+  const lastPick = useMemo(() => {
+    const ps = draftState?.picks || [];
+    return ps.length ? ps.reduce((a, b) => ((b.timestamp || 0) >= (a.timestamp || 0) ? b : a)) : null;
+  }, [draftState?.picks]);
+
+  // TV mode: full screen, Esc to leave.
+  const openTv = () => {
+    setTvMode(true);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  const closeTv = useCallback(() => {
+    setTvMode(false);
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!tvMode) return;
+    const onKey = e => { if (e.key === 'Escape') closeTv(); };
+    const onFs = () => { if (!document.fullscreenElement) setTvMode(false); };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('fullscreenchange', onFs);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('fullscreenchange', onFs);
+      document.body.style.overflow = '';
+    };
+  }, [tvMode, closeTv]);
+  const boardProps = { pickMatrix, made, onClock, lastPick, rankToTeam, teamById, shortName: getTeamShort, places, me, skipped };
 
   const teamColors = {};
   teams.forEach((t, i) => {
@@ -132,7 +171,11 @@ export default function DraftBoardPage() {
   const madeCount = Object.keys(made).length;
 
   return (
-    <Page title="Draft board" subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made · ` : ''}Traded picks show where they came from.` : 'Waiting on draft slots.'}>
+    <Page
+      title="Draft board"
+      subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made. ` : ''}Each column is a team. Traded picks say who they went to.` : 'Waiting on draft slots.'}
+      actions={isCurrentYear && anyAssigned ? <Button variant="secondary" size="sm" className="hidden md:inline-flex" onClick={openTv}>TV mode</Button> : null}
+    >
       <Segmented className="max-w-xs" value={selectedYear} onChange={setSelectedYear} options={YEARS.map(y => ({ value: y, label: String(y) }))} />
 
       {!anyAssigned && isCurrentYear ? (
@@ -186,66 +229,45 @@ export default function DraftBoardPage() {
             </Card>
           </div>
 
-          {/* Desktop / big screen: full grid */}
-          <Card className="hidden overflow-hidden md:block">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-line bg-ink-850">
-                    <th className="sticky left-0 w-12 border-r border-line bg-ink-900 px-3 py-2 text-left text-[11px] font-semibold text-muted">Rd</th>
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map(pos => (
-                      <th key={pos} className="min-w-[112px] px-2 py-2 text-center text-[11px] font-semibold text-muted">
-                        <div>Pick {pos}</div>
-                        <div className="truncate text-[10px] font-normal text-dim">{rankToTeam[pos] ? getTeamShort(rankToTeam[pos]) : '—'}</div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(r => (
-                    <tr key={r}>
-                      <td className="sticky left-0 border-r border-line bg-ink-850 px-3 py-2.5 text-center font-display text-base font-bold text-chalk">{r}</td>
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map(rank => {
-                        const slot = pickMatrix[r][rank];
-                        const m = made[`${r}_${rank}`];
-                        if (!slot && !m) return <td key={rank} className="px-2 py-2 text-center text-xs text-dim">—</td>;
-                        const traded = slot && slot.currentOwner !== slot.originalOwner;
-                        const place = places[m ? m.rosterId : slot?.currentOwner];
-                        return (
-                          <td key={rank} className="px-1 py-1.5">
-                            <div
-                              className={cx('rounded-lg border px-1.5 py-1.5 text-center', m ? 'border-line bg-ink-700' : traded ? 'border-signal/40 bg-signal/10' : 'border-cash/20 bg-cash/[0.05]', (m ? m.rosterId : slot?.currentOwner) === me && 'ring-1 ring-cash/60', place && cx('relative', PLACE_CELL[place]))}
-                              title={traded ? `Originally ${getTeamName(slot.originalOwner)}, now ${getTeamName(slot.currentOwner)}` : getTeamName(slot?.currentOwner)}
-                            >
-                              {place && <Medal place={place} size={14} className="absolute -right-1 -top-1" />}
-                              {m ? (
-                                <>
-                                  <div className="truncate text-[11px] font-bold leading-tight text-chalk">{m.playerName}</div>
-                                  <div className="truncate text-[9px] text-muted">{m.position} · {getTeamShort(m.rosterId)}</div>
-                                </>
-                              ) : (
-                                <>
-                                  <div className="truncate text-[10px] font-bold leading-tight" style={{ color: teamColors[slot.originalOwner] }}>{getTeamShort(slot.originalOwner)}</div>
-                                  {traded && <div className="truncate text-[9px] font-semibold leading-tight" style={{ color: teamColors[slot.currentOwner] }}>→ {getTeamShort(slot.currentOwner)}</div>}
-                                </>
-                              )}
-                              <div className="mt-0.5 text-[9px] text-dim">{r}.{String(rank).padStart(2, '0')}</div>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+          {/* Laptop / desktop: the whole round fits across, no sideways scrolling */}
+          <div className="hidden md:block">
+            <BigBoard mode="page" {...boardProps} />
+            <PosKey className="mt-3" />
+          </div>
         </>
       ) : (
         <>
           <p className="text-sm text-sky">{selectedYear} picks show the round only. Slots are set after next season.</p>
           <FutureYearRoundView teams={teams} teamAssets={teamAssets} selectedYear={selectedYear} teamColors={teamColors} getTeamShort={getTeamShort} getTeamName={getTeamName} />
         </>
+      )}
+
+      {tvMode && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-ink-950 px-[1vw] pb-[1vh] pt-[1.2vh]" role="dialog" aria-label="Draft board, TV mode">
+          <div className="mb-[1vh] flex items-center gap-[1.5vw]">
+            <div className="shrink-0 whitespace-nowrap font-display display-slant text-[min(1.7vw,3vh)] font-black leading-none text-chalk">{LEAGUE_NAME}</div>
+            {onClock ? (
+              <div className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-cash px-4 py-1.5 text-[min(1.05vw,1.9vh)] font-black text-ink-950">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-ink-950" />
+                {onClock.round}.{String(onClock.slot).padStart(2, '0')} on the clock: {getTeamName(onClock.currentRosterId)}
+              </div>
+            ) : draftState?.endedAt ? (
+              <div className="rounded-full bg-medal px-4 py-1.5 text-[min(1.05vw,1.9vh)] font-black text-ink-950">Draft complete</div>
+            ) : null}
+            {lastPick && (
+              <div className="min-w-0 flex-1 truncate text-[min(1.05vw,1.9vh)] text-muted">
+                Last pick: <span className="font-bold text-chalk">{lastPick.playerName}</span> ({lastPick.position}) to <span className="font-bold text-chalk">{getTeamName(lastPick.rosterId)}</span>
+              </div>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+              <PosKey className="hidden flex-nowrap xl:flex" />
+              <Button variant="secondary" size="sm" onClick={closeTv}>Exit</Button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1">
+            <BigBoard mode="tv" {...boardProps} />
+          </div>
+        </div>
       )}
 
       {/* Picks by team */}
@@ -279,5 +301,14 @@ export default function DraftBoardPage() {
         </div>
       </Card>
     </Page>
+  );
+}
+
+const KEY = ['QB', 'RB', 'WR', 'TE', 'K', 'DL', 'LB', 'DB'];
+function PosKey({ className }) {
+  return (
+    <div className={cx('flex flex-wrap items-center gap-1', className)}>
+      {KEY.map(pos => <PosChip key={pos} pos={pos} className="h-5 min-w-[2rem] text-[10px]" />)}
+    </div>
   );
 }

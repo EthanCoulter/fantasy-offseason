@@ -129,3 +129,31 @@ h1, h2, h3 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif; }
   background: linear-gradient(110deg, rgba(217, 146, 90, 0.07), rgba(217, 146, 90, 0.2), rgba(217, 146, 90, 0.07)) !important;
   box-shadow: inset 0 0 0 1px rgba(217, 146, 90, 0.5);
 }
+
+/* Draft board: the team on the clock and the pick that just came in. */
+@keyframes board-clock {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(54, 224, 140, 0.55); }
+  50% { box-shadow: 0 0 0 5px rgba(54, 224, 140, 0); }
+}
+.board-on-clock { animation: board-clock 1.6s ease-in-out infinite; }
+@keyframes board-in {
+  0% { transform: scale(1.12); box-shadow: 0 0 0 4px #f3f5f9; }
+  60% { transform: scale(1); }
+  100% { box-shadow: 0 0 0 2px #f3f5f9; }
+}
+.board-just-picked { animation: board-in 0.7s cubic-bezier(.2,.9,.3,1.2) both; z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .board-on-clock, .board-just-picked { animation: none; }
+  .board-just-picked { box-shadow: 0 0 0 2px #f3f5f9; }
+}
+
+/* Last season's top 3: gold edge and a slow sheen on their draft board picks. */
+.board-podium { box-shadow: inset 0 0 0 2px #ffc941; }
+.board-podium-1 { box-shadow: inset 0 0 0 3px #ffc941, 0 0 14px rgba(255, 201, 65, 0.45); }
+.board-podium::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  background-size: 250% 100%; animation: board-sheen 3.2s ease-in-out infinite;
+}
+@keyframes board-sheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+@media (prefers-reduced-motion: reduce) { .board-podium::after { animation: none; display: none; } }
