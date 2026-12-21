@@ -32,8 +32,9 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
 
   // In page mode, bring the round on the clock into view when it changes.
   useEffect(() => {
-    if (tv || !clockRef.current) return;
+    if (!clockRef.current) return;
     const el = clockRef.current;
+    if (tv) { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     const r = el.getBoundingClientRect();
     if (r.top < 80 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [tv, onClock?.round, onClock?.slot]);
@@ -55,10 +56,13 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
   }), [tv, rankToTeam, teamById, places]);
 
   return (
-    <div className={cx('grid min-w-0 gap-[3px]', tv ? 'h-full' : '')}
+    // Page mode: cards never get narrower than ~78px; a window too narrow for
+    // that scrolls sideways instead of crushing the text. Laptops fit as is.
+    <div className={tv ? 'h-full overflow-y-auto overscroll-contain pr-1' : '-mx-1 overflow-x-auto px-1 pb-1'}>
+    <div className={cx('grid gap-[3px]', tv ? 'min-w-0' : 'min-w-[1000px]')}
       style={{
         gridTemplateColumns: `${tv ? '2.2vw' : '2rem'} repeat(12, minmax(0, 1fr))`,
-        gridTemplateRows: tv ? `auto repeat(${ROUNDS}, minmax(0, 1fr))` : undefined,
+        gridTemplateRows: tv ? `auto repeat(${ROUNDS}, minmax(3.25rem, auto))` : undefined,
       }}
     >
       <div />
@@ -77,28 +81,46 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
 
             if (m) {
               const { first, last } = splitName(m.playerName);
-              const byOther = m.rosterId !== columnTeam;
-                            return (
+              // Traded = made with a pick that started out as another team's.
+              const fromId = cell?.originalOwner ?? columnTeam;
+              const traded = fromId != null && m.rosterId !== fromId;
+              const drafter = teamById(m.rosterId)?.teamName || '—';
+              const place = places[m.rosterId];
+              return (
                 <div key={key}
-                  className={cx('relative flex min-w-0 flex-col justify-between overflow-hidden rounded-lg px-1.5', posPill(m.position), tv ? 'py-[0.35vh]' : 'min-h-[64px] py-1.5',
-                    key === lastKey && 'board-just-picked', m.rosterId === me && 'ring-2 ring-chalk', places[m.rosterId] && `board-podium board-podium-${places[m.rosterId]}`)}
-                  title={`${pickNo(r, slot)} ${m.playerName} (${m.position}${m.nflTeam ? `, ${m.nflTeam}` : ''}) to ${teamById(m.rosterId)?.teamName || ''}`}
+                  className={cx('relative flex min-w-0 flex-col overflow-hidden rounded-lg', posPill(m.position), !tv && 'min-h-[92px]',
+                    key === lastKey && 'board-just-picked', m.rosterId === me && 'ring-2 ring-chalk', place && `board-podium board-podium-${place}`)}
+                  title={`${pickNo(r, slot)}: ${m.playerName} (${m.position}${m.nflTeam ? `, ${m.nflTeam}` : ''}) drafted by ${drafter}${traded ? `, with ${teamById(fromId)?.teamName || 'another team'}'s traded pick` : ''}`}
                 >
-                  <div className={cx('flex items-baseline justify-between gap-1 font-semibold opacity-75', tv ? 'text-[min(0.68vw,1.2vh)]' : 'text-[10px]')}>
+                  {/* Pick number and position */}
+                  <div className={cx('flex items-center justify-between gap-1 px-1.5 pt-1 font-black tabular', tv ? 'text-[clamp(10px,0.7vw,15px)]' : 'text-[11px]')}>
                     <span>{pickNo(r, slot)}</span>
-                    <span className="truncate">{m.position}{m.nflTeam ? ` · ${m.nflTeam}` : ''}</span>
+                    <span className="flex items-center gap-0.5">
+                      {place && <Medal place={place} size={tv ? 12 : 13} />}
+                      {m.position}
+                    </span>
                   </div>
-                  <div className="min-w-0 leading-[1.05]">
-                    {first && <div className={cx('truncate font-semibold', tv ? 'text-[min(0.75vw,1.35vh)] [@media(max-height:900px)]:hidden' : 'text-[11px]')}>{first}</div>}
-                    <div className={cx('line-clamp-2 break-words font-black leading-[1] tracking-tight', tv ? 'text-[min(1.05vw,1.95vh)]' : 'text-[13.5px]')}>{last.replace('-', '-\u200b')}</div>
+
+                  {/* Player */}
+                  <div className="min-w-0 flex-1 px-1.5 leading-[1.05]">
+                    {first && <div className={cx('truncate font-semibold', tv ? 'text-[clamp(10px,0.66vw,14px)]' : 'text-[11px]')}>{first}</div>}
+                    <div className={cx('line-clamp-2 break-words font-black leading-[1] tracking-tight', tv ? 'text-[clamp(13px,1vw,22px)]' : 'text-[13.5px]')}>{last.replace('-', '-\u200b')}</div>
+                    <div className={cx('truncate font-semibold opacity-70', tv ? 'text-[clamp(9px,0.6vw,13px)]' : 'text-[10px]')}>{m.nflTeam || 'FA'}</div>
                   </div>
-                  {places[m.rosterId] && <Medal place={places[m.rosterId]} size={tv ? 13 : 15} className="absolute bottom-0.5 right-0.5" />}
-                  {byOther && (
-                    <div className={cx('-mx-1.5 truncate bg-ink-950/80 px-1.5 font-bold text-chalk', tv ? 'text-[min(0.66vw,1.15vh)]' : 'mt-1 text-[10px]')}>
-                      to {shortName(m.rosterId)}
-                    </div>
-                  )}
-                  
+
+                  {/* Team that made the pick; red with a swap mark when it was a traded pick */}
+                  <div className={cx('flex min-w-0 items-start gap-1 px-1.5 font-bold', traded ? 'bg-signal text-ink-950' : 'bg-ink-950/85 text-chalk',
+                    'mt-1 py-1 leading-[1.15]', tv ? 'text-[clamp(10px,0.66vw,14px)]' : 'text-[10px]')}>
+                    {traded && (
+                      <svg viewBox="0 0 16 16" className={cx('mt-px shrink-0', tv ? 'h-3 w-3' : 'h-2.5 w-2.5')} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-label="Traded pick">
+                        <path d="M2 5h10l-3-3M14 11H4l3 3" />
+                      </svg>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block line-clamp-2 break-words">{drafter}</span>
+                      {traded && <span className="block line-clamp-2 break-words font-semibold opacity-80">via {teamById(fromId)?.teamName || '—'}</span>}
+                    </span>
+                  </div>
                 </div>
               );
             }
@@ -121,7 +143,7 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
                 ) : (
                   <>
                     <div className={cx('font-semibold', tv ? 'text-[min(0.7vw,1.25vh)]' : 'text-[10px]')}>{pickNo(r, slot)}</div>
-                    {traded && <div className={cx('truncate font-bold text-signal-light', tv ? 'text-[min(0.7vw,1.25vh)]' : 'text-[10px]')}>to {shortName(owner)}</div>}
+                    {traded && <div className={cx('font-bold leading-tight text-signal-light', tv ? 'line-clamp-2 break-words text-[clamp(10px,0.62vw,13px)]' : 'line-clamp-2 break-words text-[10px]')} title={teamById(owner)?.teamName}>to {teamById(owner)?.teamName || shortName(owner)}</div>}
                   </>
                 )}
               </div>
@@ -129,6 +151,7 @@ export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, las
           })}
         </React.Fragment>
       ))}
+    </div>
     </div>
   );
 }
