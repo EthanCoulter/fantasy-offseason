@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import useStore, { YEARS, LOTTERY_SIZE } from '../store';
 import { downloadCsv, buildLeagueRosterCsv, buildDraftRecapCsv } from '../utils/csv';
-import { Page, Card, Button, PlayerRow, TeamAvatar, Segmented, Badge, cx } from '../components/ui';
+import { Page, Card, Button, PlayerRow, TeamAvatar, Segmented, Badge, cx, toast } from '../components/ui';
 import { Podium } from '../components/Celebrate';
 import { usePodium, PLACE_COLOR } from '../utils/podium';
 
@@ -23,7 +23,7 @@ export default function LeaguePage() {
 
   const handleDownloadDraft = () => {
     const rows = buildDraftRecapCsv({ teams, draftState, draftOrder });
-    if (rows.length <= 1) { alert('The draft has no picks yet.'); return; }
+    if (rows.length <= 1) { toast('The draft has no picks yet.', 'red'); return; }
     const suffix = draftState?.isTrial ? '-TRIAL' : '';
     downloadCsv(`${YEARS[0]}-draft-recap${suffix}.csv`, rows);
   };
@@ -58,17 +58,17 @@ export default function LeaguePage() {
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-chalk">{YEAR} lottery</h2>
-            {lottery.applied ? <Badge tone="sky">In the draft order</Badge> : <Badge tone="gold">Waiting on commish</Badge>}
+            {lottery.applied ? <Badge tone="sky">In the draft order</Badge> : <Badge tone="cash">Waiting on commish</Badge>}
           </div>
           <div className="space-y-2">
             {lottery.results.map((rid, i) => {
               const team = teams.find(t => t.rosterId === rid);
               return (
                 <div key={rid} className="flex items-center gap-3">
-                  <span className="w-6 text-center font-display text-xl font-black text-gold">{i + 1}</span>
+                  <span className="w-6 text-center font-display text-xl font-black text-cash">{i + 1}</span>
                   <TeamAvatar team={team} size={28} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-chalk">{team?.teamName}</span>
-                  {i === 0 && <span className="text-xs font-bold text-gold">Won the lottery</span>}
+                  {i === 0 && <span className="text-xs font-bold text-cash">Won the lottery</span>}
                 </div>
               );
             })}
@@ -77,7 +77,7 @@ export default function LeaguePage() {
       )}
 
       <Card className="overflow-hidden">
-        <div className="divide-y divide-white/[0.05]">
+        <div className="divide-y divide-line">
           {ordered.map((team, idx) => {
             const assets = getAssets(team.rosterId);
             const pos = draftPositions[team.rosterId];
@@ -92,10 +92,10 @@ export default function LeaguePage() {
                 <button
                   onClick={() => setExpanded(open ? null : team.rosterId)}
                   aria-expanded={open}
-                  className="flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.03] active:bg-white/[0.05]"
+                  className="flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-ink-700 active:bg-ink-600"
                   style={places[team.rosterId] ? { background: `linear-gradient(90deg, ${PLACE_COLOR[places[team.rosterId]]}1f, transparent 70%)` } : undefined}
                 >
-                  <div className="w-8 shrink-0 text-center font-display text-2xl font-black leading-none text-gold">
+                  <div className="w-8 shrink-0 text-center font-display text-2xl font-black leading-none text-cash">
                     {sort === 'slot' ? (pos || '–') : idx + 1}
                   </div>
                   <TeamAvatar team={team} size={40} />
@@ -108,10 +108,10 @@ export default function LeaguePage() {
                   <svg viewBox="0 0 20 20" className={cx('h-5 w-5 shrink-0 text-dim transition-transform', open && 'rotate-180')} fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 8 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
                 {open && (
-                  <div className="border-t border-white/[0.05] bg-black/15 pb-3">
+                  <div className="border-t border-line bg-black/15 pb-3">
                     <div className="px-4 pb-1 pt-3 text-xs font-bold text-muted">Keepers</div>
                     {keeperCount ? (
-                      <div className="divide-y divide-white/[0.04]">
+                      <div className="divide-y divide-line">
                         {assets.players.map(p => <PlayerRow key={p.id} player={p} className="min-h-[52px] py-2" />)}
                       </div>
                     ) : (
@@ -123,7 +123,7 @@ export default function LeaguePage() {
                         {picks.length ? (
                           <div className="flex flex-wrap gap-1.5">
                             {picks.map(p => (
-                              <span key={p.id} className={cx('rounded-lg border px-2 py-1 text-xs font-semibold', p.originalRosterId !== team.rosterId ? 'border-flag/30 bg-flag/10 text-flag' : 'border-sky/25 bg-sky/10 text-sky')}>
+                              <span key={p.id} className={cx('rounded-lg border px-2 py-1 text-xs font-semibold', p.originalRosterId !== team.rosterId ? 'border-signal/30 bg-signal/10 text-signal' : 'border-sky/25 bg-sky/10 text-sky')}>
                                 {p.label}
                               </span>
                             ))}

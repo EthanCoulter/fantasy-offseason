@@ -6,8 +6,8 @@ function Slot({ player, burned, bonus }) {
   if (burned) {
     return (
       <div className="flex shrink-0 flex-col items-center gap-1">
-        <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-flag/50 text-[9px] font-bold text-flag">TRADED</div>
-        <div className="h-4 text-[10px] font-semibold text-flag/80">Used</div>
+        <div className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed border-signal/50 text-[9px] font-bold text-signal">TRADED</div>
+        <div className="h-4 text-[10px] font-semibold text-signal/80">Used</div>
       </div>
     );
   }
@@ -24,14 +24,14 @@ function Slot({ player, burned, bonus }) {
     <div className="flex shrink-0 flex-col items-center gap-1">
       <div className="relative h-11 w-11">
         {/* Solid disc behind the photo: Sleeper headshots are transparent cut-outs. */}
-        <div className={cx('h-11 w-11 overflow-hidden rounded-full bg-turf-600 ring-2', bonus ? 'ring-sky' : 'ring-gold')}>
-          <PlayerAvatar playerId={player.id} name={player.name} size={44} className="bg-turf-600" />
+        <div className={cx('h-11 w-11 overflow-hidden rounded-full bg-ink-600 ring-2', bonus ? 'ring-sky' : 'ring-cash')}>
+          <PlayerAvatar playerId={player.id} name={player.name} size={44} className="bg-ink-600" />
         </div>
-        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md bg-turf-850">
+        <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-md bg-ink-850">
           <PosChip pos={player.position} className="h-4 min-w-[1.75rem] px-1 text-[9px]" />
         </span>
       </div>
-      <div className="h-4 max-w-[3.25rem] truncate text-[10px] font-semibold text-chalk">{bonus ? `🔒 ${last}` : last}</div>
+      <div className="h-4 max-w-[3.25rem] truncate text-[10px] font-semibold text-chalk">{last}</div>
     </div>
   );
 }
@@ -124,12 +124,12 @@ export default function KeepersPage() {
     <Card>
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <h2 className="font-display text-xl font-bold leading-none text-chalk">{title}</h2>
-        <span className={cx('text-xs font-bold', used >= max ? 'text-gold' : 'text-muted')}>{used} of {max}</span>
+        <span className={cx('text-xs font-bold', used >= max ? 'text-cash' : 'text-muted')}>{used} of {max}</span>
       </div>
       {list.length === 0 ? (
         <div className="px-4 pb-4 text-sm text-dim">{q ? 'No matches.' : 'No players.'}</div>
       ) : (
-        <div className="divide-y divide-white/[0.05] pb-1">
+        <div className="divide-y divide-line pb-1">
           {list.map(player => {
             const selected = myKeepers.includes(player.id);
             const bonus = bonusIdSet.has(player.id);
@@ -141,8 +141,8 @@ export default function KeepersPage() {
                 onClick={() => toggleKeeper(player)}
                 aria-pressed={selected}
                 className={cx(
-                  'flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-white/[0.07]',
-                  selected && !bonus && 'bg-gold/[0.08]',
+                  'flex min-h-[60px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-ink-600',
+                  selected && !bonus && 'bg-cash/[0.08]',
                   bonus && 'bg-sky/[0.06]',
                   dimmed && 'opacity-45'
                 )}
@@ -159,11 +159,15 @@ export default function KeepersPage() {
                 <span
                   className={cx(
                     'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-sm font-black transition-colors',
-                    bonus ? 'border-sky bg-sky text-turf-900' : selected ? 'border-gold bg-gold text-turf-900' : 'border-white/20 text-transparent'
+                    bonus ? 'border-sky bg-sky text-ink-900' : selected ? 'border-cash bg-cash text-ink-900' : 'border-white/20 text-transparent'
                   )}
                   aria-hidden
                 >
-                  {bonus ? '🔒' : '✓'}
+                  {bonus ? (
+                    <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="currentColor" aria-label="Locked"><path d="M6 8V6a4 4 0 1 1 8 0v2h1a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zm2 0h4V6a2 2 0 1 0-4 0z" /></svg>
+                  ) : (
+                    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="m4.5 10.5 3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  )}
                 </span>
               </button>
             );

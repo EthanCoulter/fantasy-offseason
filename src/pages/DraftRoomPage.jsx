@@ -6,7 +6,7 @@ import useStore, {
 import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/csv';
 import { posPill, posBoxOn } from '../utils/posColors';
 import { usePodium, PLACE_CELL } from '../utils/podium';
-import { Medal } from '../components/ui';
+import { Medal, Button, Badge, cx, ask, toast } from '../components/ui';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 // Sound only plays for picks in these rounds — later rounds are quick-fire
@@ -228,12 +228,13 @@ export default function DraftRoomPage() {
 
   const handleCommishPick = async (playerId) => {
     if (!currentSlot) return;
-    await makeDraftPick({ rosterId: currentSlot.currentRosterId, playerId });
+    const r = await makeDraftPick({ rosterId: currentSlot.currentRosterId, playerId, expectedPickIndex: currentSlot.pickIndex });
+    if (r && !r.success) toast((r.errors || ['Pick rejected']).join('. '), 'red');
   };
 
   const handleStart = async () => {
     if (totalPicks === 0) {
-      alert('Cannot start — draft order is empty. Make sure every team has a draft position assigned.');
+      toast('Cannot start — draft order is empty. Make sure every team has a draft position assigned.', 'red');
       return;
     }
     await setDraftMode(true, draftState.isTrial);
@@ -245,22 +246,22 @@ export default function DraftRoomPage() {
 
   const handleToggleTrial = async () => {
     // Flip the trial flag. If draft is mid-progress, warn.
-    if ((draftState.picks || []).length > 0 && !window.confirm('Switching trial mode will re-label existing picks. Continue?')) return;
+    if ((draftState.picks || []).length > 0 && !await ask('Switching trial mode will re-label existing picks. Continue?')) return;
     await setDraftMode(draftState.isActive, !draftState.isTrial);
   };
 
   const handleTestWebhook = async () => {
     const r = await testDiscordWebhook();
     if (r.ok) {
-      alert('✅ Discord webhook is working — check the #trade-alerts channel.');
+      toast('Discord webhook is working — check the #trade-alerts channel.');
     } else {
       const msg = [
-        '❌ Discord webhook failed.',
+        'Discord webhook failed.',
         r.status ? `HTTP ${r.status}` : null,
         r.error,
         r.detail,
       ].filter(Boolean).join('\n\n');
-      alert(msg);
+      toast(msg, 'red');
     }
   };
 
@@ -269,7 +270,7 @@ export default function DraftRoomPage() {
   // nothing in the league state is mutated. Confirm first because this
   // still pings @everyone in the channel.
   const handlePreviewTradeAlert = async () => {
-    const ok = window.confirm(
+    const ok = await ask(
       'Send a TEST trade alert to the #trade-alerts channel?\n\n' +
       '• Uses fake team/player/pick names (no real league data)\n' +
       '• Will still ping @everyone in the channel\n' +
@@ -278,22 +279,22 @@ export default function DraftRoomPage() {
     if (!ok) return;
     const r = await sendTestTradeAlert();
     if (r.ok) {
-      alert('✅ Test trade alert sent — check the #trade-alerts channel.');
+      toast('Test trade alert sent — check the #trade-alerts channel.');
     } else {
       const msg = [
-        '❌ Test trade alert failed.',
+        'Test trade alert failed.',
         r.status ? `HTTP ${r.status}` : null,
         r.error,
         r.detail,
       ].filter(Boolean).join('\n\n');
-      alert(msg);
+      toast(msg, 'red');
     }
   };
 
   const handleDownloadCsv = () => {
     const rows = buildDraftRecapCsv({ teams, draftState, draftOrder });
     if (rows.length <= 1) {
-      alert('No picks yet — nothing to export.');
+      toast('No picks yet — nothing to export.', 'red');
       return;
     }
     const suffix = draftState.isTrial ? '-TRIAL' : '';
@@ -321,7 +322,7 @@ export default function DraftRoomPage() {
 
   if (!isCommish) {
     return (
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center text-[#a3b8ab]">
+      <div className="bg-ink-800 border border-line rounded-2xl px-5 py-12 text-center text-muted">
         The Draft Room is commissioner-only. Managers see their pick tab when the draft is live.
       </div>
     );
@@ -343,163 +344,101 @@ export default function DraftRoomPage() {
     <div className="space-y-6">
       <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
 
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div>
-          <h1
-            className="text-2xl font-black text-white"
-            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
-          >
-            DRAFT ROOM · {YEARS[0]}
-          </h1>
-          <p className="text-[#a3b8ab] text-sm">
-            {draftState.isActive ? (
-              <span className="text-[#e3a83d] font-semibold">● LIVE</span>
-            ) : draftState.endedAt ? (
-              <span className="text-[#6f8a7b]">Complete</span>
+      <header className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display display-slant text-[2.1rem] font-black leading-[0.95] tracking-tight text-chalk md:text-[2.75rem]">Draft room</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+              {draftState.isActive ? (
+                <Badge tone="live"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />Live</Badge>
+              ) : draftState.endedAt ? (
+                <Badge>Complete</Badge>
+              ) : (
+                <Badge>Not started</Badge>
+              )}
+              {draftState.isTrial && <Badge tone="sky">Trial mode</Badge>}
+              <span className="tabular">{picksCount} of {scheduledPicks} picks made</span>
+              {scheduledPicks < totalPicks && <span className="text-dim">{totalPicks - scheduledPicks} skipped for full rosters</span>}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!draftState.isActive ? (
+              <Button variant="primary" onClick={handleStart}>Start draft</Button>
             ) : (
-              <span className="text-[#a3b8ab]">Not started</span>
+              <Button variant="danger" onClick={handleStop}>Pause draft</Button>
             )}
-            {draftState.isTrial && (
-              <span className="ml-3 text-yellow-400 font-semibold">🧪 TRIAL MODE</span>
-            )}
-            {' · '}
-            {picksCount}/{scheduledPicks} picks made
-            {scheduledPicks < totalPicks && (
-              <span className="text-[#6f8a7b]"> ({totalPicks - scheduledPicks} skipped — roster full)</span>
-            )}
-          </p>
+            <Button onClick={handleToggleTrial} className={draftState.isTrial ? 'ring-1 ring-sky/60' : ''}>
+              Trial mode {draftState.isTrial ? 'on' : 'off'}
+            </Button>
+          </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
-          <button
-            onClick={handleToggleTrial}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-colors ${
-              draftState.isTrial
-                ? 'bg-yellow-400/20 text-yellow-400 border-yellow-400/40'
-                : 'bg-[#183026] text-[#a3b8ab] border-[#284636] hover:text-white'
-            }`}
-          >
-            🧪 Trial Mode {draftState.isTrial ? 'ON' : 'OFF'}
-          </button>
-          {!draftState.isActive ? (
-            <button
-              onClick={handleStart}
-              className="px-4 py-1.5 text-xs font-semibold bg-[#e3a83d] text-black rounded-xl hover:bg-[#f0bd5a] transition-colors"
-            >▶ Start Draft</button>
-          ) : (
-            <button
-              onClick={handleStop}
-              className="px-4 py-1.5 text-xs font-semibold bg-[#ff7a45]/20 text-[#ff7a45] border border-[#ff7a45]/40 rounded-xl hover:bg-[#ff7a45]/30 transition-colors"
-            >⏸ Pause</button>
-          )}
-          <button
-            onClick={handleDownloadCsv}
-            className="px-3 py-1.5 text-xs font-semibold bg-[#7ec3ea]/20 text-[#7ec3ea] border border-[#7ec3ea]/40 rounded-xl hover:bg-[#7ec3ea]/30 transition-colors"
-            title="Pick-by-pick draft recap — one row per team, one column per round"
-          >⬇ Draft Recap CSV</button>
-          <button
-            onClick={handleDownloadRostersCsv}
-            className="px-3 py-1.5 text-xs font-semibold bg-[#e3a83d]/20 text-[#e3a83d] border border-[#e3a83d]/40 rounded-xl hover:bg-[#e3a83d]/30 transition-colors"
-            title="Final roster export — keepers + drafted players + remaining current-year picks + future-year picks (e.g. 2027), one column per year. Ready to paste end-of-draft."
-          >⬇ Rosters CSV</button>
-          <button
-            onClick={handleTestWebhook}
-            className="px-3 py-1.5 text-xs font-semibold bg-purple-500/15 text-purple-400 border border-purple-500/40 rounded-xl hover:bg-purple-500/25 transition-colors"
-          >🧪 Test Discord</button>
-          <button
-            onClick={handlePreviewTradeAlert}
-            className="px-3 py-1.5 text-xs font-semibold bg-[#ff7a45]/15 text-[#ff7a45] border border-[#ff7a45]/40 rounded-xl hover:bg-[#ff7a45]/25 transition-colors"
-            title="Sends a fake trade alert with the real formatting so you can preview exactly how Discord will render it. Uses test names — no real rosters touched."
-          >🚨 Preview Trade Alert</button>
-          <button
-            onClick={() => setConfirmingReset(true)}
-            className="px-3 py-1.5 text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/30 rounded-xl hover:bg-red-500/20 transition-colors"
-          >Reset</button>
+        <div className="flex flex-wrap gap-1.5">
+          <Button size="sm" variant="ghost" onClick={handleDownloadCsv} title="Pick-by-pick recap: one row per team, one column per round">Draft recap CSV</Button>
+          <Button size="sm" variant="ghost" onClick={handleDownloadRostersCsv} title="Keepers, drafted players and remaining picks for every team">Rosters CSV</Button>
+          <Button size="sm" variant="ghost" onClick={handleTestWebhook}>Test Discord</Button>
+          <Button size="sm" variant="ghost" onClick={handlePreviewTradeAlert} title="Sends a sample trade alert to Discord using test names">Preview trade alert</Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirmingReset(true)} className="text-signal-light">Reset draft</Button>
         </div>
-      </div>
+      </header>
 
       {confirmingReset && (
-        <div className="bg-red-500/10 border border-red-500/40 rounded-2xl p-4 flex items-center justify-between gap-4">
-          <div className="text-sm text-red-400">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-line border-l-[3px] border-l-signal bg-ink-800 p-4">
+          <div className="text-sm text-chalk">
             Wipe every draft pick? {draftState.isTrial ? 'Trial picks will be cleared.' : 'Real picks will be permanently removed.'}
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setConfirmingReset(false)} className="px-3 py-1.5 text-xs text-[#a3b8ab] border border-[#284636] rounded-lg">Cancel</button>
-            <button onClick={handleResetConfirmed} className="px-3 py-1.5 text-xs font-semibold bg-red-500 text-white rounded-lg">Yes, Wipe</button>
+            <Button size="sm" onClick={() => setConfirmingReset(false)}>Cancel</Button>
+            <Button size="sm" variant="solidDanger" onClick={handleResetConfirmed}>Wipe all picks</Button>
           </div>
         </div>
       )}
 
-      {/* On-the-Clock banner */}
+      {/* On the clock: broadcast scorebug */}
       {currentSlot ? (
-        <div className={`relative overflow-hidden rounded-2xl border-2 ${
-          timerExpired
-            ? 'bg-red-500/10 border-red-500/60'
-            : timerDanger
-              ? 'bg-yellow-500/10 border-yellow-500/60 animate-pulse'
-              : 'bg-[#e3a83d]/5 border-[#e3a83d]/40'
-        }`}>
-          <div className="px-5 py-4 flex items-center gap-5 flex-wrap">
-            <div>
-              <div className="text-[10px] uppercase tracking-widest text-[#a3b8ab]">On the Clock</div>
-              <div
-                className="text-3xl md:text-4xl font-black text-white"
-                style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.03em' }}
-              >
-                <span className={places[currentTeam?.rosterId] === 1 ? 'champ-text' : ''}>{currentTeam?.teamName || '—'}</span>
-                {places[currentTeam?.rosterId] && <Medal place={places[currentTeam.rosterId]} size={30} className="ml-3 align-middle" />}
+        <section className={cx('overflow-hidden rounded-panel border bg-ink-800', timerExpired ? 'border-signal' : timerDanger ? 'border-medal/70' : 'border-line')}>
+          <div className="flex items-stretch">
+            <div className="min-w-0 flex-1 px-5 py-4 md:px-6 md:py-5">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-cash">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-cash" /> On the clock
               </div>
-              <div className="text-xs text-[#a3b8ab]">
-                Round {currentSlot.round}, Pick {currentSlot.slot} (overall #{currentSlot.pickIndex + 1})
-                {originalTeam && (
-                  <span className="text-[#ff7a45] ml-2">via trade from {originalTeam.teamName}</span>
-                )}
+              <div className="mt-1 flex items-center gap-3">
+                <span className={cx('truncate font-display display-slant text-[2rem] font-black leading-none tracking-tight md:text-[2.75rem]', places[currentTeam?.rosterId] === 1 ? 'champ-text' : 'text-chalk')}>
+                  {currentTeam?.teamName || '—'}
+                </span>
+                {places[currentTeam?.rosterId] && <Medal place={places[currentTeam.rosterId]} size={30} />}
+              </div>
+              <div className="mt-2 text-[13px] text-muted">
+                <span className="tabular">Pick {currentSlot.round}.{String(currentSlot.slot).padStart(2, '0')}</span>
+                <span className="px-1.5 text-dim">/</span>
+                <span className="tabular">#{currentSlot.pickIndex + 1} overall</span>
+                {originalTeam && <span className="ml-2 font-semibold text-signal-light">via {originalTeam.teamName}</span>}
               </div>
             </div>
-            <div className="ml-auto text-center">
-              <div
-                className={`text-5xl font-black tabular-nums ${
-                  timerExpired ? 'text-red-400' : timerDanger ? 'text-yellow-400' : 'text-[#e3a83d]'
-                }`}
-                style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}
-              >
+            <div className={cx('relative flex w-36 shrink-0 flex-col items-center justify-center md:w-56', timerExpired ? 'bg-signal' : timerDanger ? 'bg-medal' : 'bg-cash')}>
+              <span className="absolute inset-y-0 -left-4 w-8 -skew-x-12 bg-ink-800" aria-hidden />
+              <div className="pl-3 font-display display-slant text-[40px] font-black leading-none tabular text-ink-950 md:text-[64px]">
                 {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
               </div>
-              <div className="text-[10px] uppercase tracking-widest text-[#a3b8ab]">
-                {clockSecs}s on the clock
-              </div>
+              <div className="mt-1 pl-3 text-[11px] font-semibold text-ink-950/70">{clockSecs}s per pick</div>
             </div>
           </div>
 
-          <div className="px-5 pb-4 flex flex-wrap gap-2">
-            <button
-              onClick={() => autoPickBPA()}
-              className="px-3 py-1.5 text-xs font-semibold bg-[#e3a83d]/20 text-[#e3a83d] border border-[#e3a83d]/40 rounded-lg hover:bg-[#e3a83d]/30"
-            >Auto-pick now</button>
-            <button
-              onClick={toggleAutoOnExpire}
-              aria-pressed={autoOnExpire}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${autoOnExpire ? 'bg-[#7ec3ea]/15 text-[#7ec3ea] border-[#7ec3ea]/40' : 'bg-[#183026] text-[#a3b8ab] border-[#284636]'}`}
-              title="When the clock hits 0:00, pick from that team's queue, then best available"
-            >Auto-pick at 0:00: {autoOnExpire ? 'On' : 'Off'}</button>
-            <button
-              onClick={resetPickClock}
-              className="px-3 py-1.5 text-xs font-semibold bg-[#183026] text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-white"
-            >↻ Reset Clock</button>
-            <button
-              onClick={undoLastDraftPick}
-              disabled={picksCount === 0}
-              className="px-3 py-1.5 text-xs font-semibold bg-[#183026] text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-white disabled:opacity-30"
-            >↶ Undo Last</button>
+          <div className="flex flex-wrap gap-1.5 border-t border-line px-4 py-3">
+            <Button size="sm" variant="primary" onClick={() => autoPickBPA()}>Auto-pick now</Button>
+            <Button size="sm" onClick={toggleAutoOnExpire} aria-pressed={autoOnExpire} title="When the clock hits 0:00, pick from that team's queue, then best available" className={autoOnExpire ? 'ring-1 ring-sky/60' : ''}>
+              Auto-pick at 0:00: {autoOnExpire ? 'on' : 'off'}
+            </Button>
+            <Button size="sm" onClick={resetPickClock}>Reset clock</Button>
+            <Button size="sm" onClick={undoLastDraftPick} disabled={picksCount === 0}>Undo last pick</Button>
           </div>
-        </div>
+        </section>
       ) : draftState.endedAt ? (
-        <div className="bg-[#e3a83d]/10 border border-[#e3a83d]/30 rounded-2xl p-6 text-center">
-          <div className="text-3xl mb-1">🏆</div>
-          <div className="text-xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>DRAFT COMPLETE</div>
-          <div className="text-xs text-[#a3b8ab] mt-1">Download the CSV to share with the league.</div>
+        <div className="rounded-panel border border-cash/30 bg-ink-800 p-6 text-center">
+          <div className="text-xl font-black text-chalk">Draft complete</div>
+          <div className="text-xs text-muted mt-1">Download the CSV to share with the league.</div>
         </div>
       ) : (
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-6 text-center text-[#a3b8ab] text-sm">
+        <div className="rounded-panel border border-line bg-ink-800 p-6 text-center text-muted text-sm">
           {totalPicks === 0
             ? 'Assign every team a draft position on the Commissioner page first.'
             : 'Ready — click Start Draft to go live.'}
@@ -519,13 +458,13 @@ export default function DraftRoomPage() {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-            className="absolute top-4 right-4 z-20 px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 active:bg-red-700 text-white text-sm font-bold flex items-center gap-2 shadow-lg shadow-red-500/40"
+            className="absolute top-4 right-4 z-20 px-4 py-2 rounded-xl bg-signal hover:bg-signal active:bg-red-700 text-chalk text-sm font-bold flex items-center gap-2 shadow-lg shadow-red-500/40"
             aria-label="Close"
           >
             ✕ Close
           </button>
           <div className="animate-pick-slam w-full max-w-5xl mx-4">
-            <div className="relative overflow-hidden rounded-3xl border-2 border-[#e3a83d]/50 bg-gradient-to-br from-[#0c1a13] via-[#12261c] to-[#0c1a13] animate-pick-pulse">
+            <div className="relative overflow-hidden rounded-3xl border-2 border-cash/50 bg-gradient-to-br from-ink-900 via-ink-800 to-ink-900 animate-pick-pulse">
               {/* Shine sweep */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
@@ -534,7 +473,7 @@ export default function DraftRoomPage() {
               <div className="relative flex flex-col md:flex-row items-center gap-6 p-8 md:p-12">
                 {/* Headshot */}
                 <div className="shrink-0 relative">
-                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-[#e3a83d]/60 bg-[#183026] shadow-2xl shadow-[#e3a83d]/30">
+                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-cash/60 bg-ink-700 shadow-2xl shadow-cash/30">
                     {flash.playerId ? (
                       <img
                         src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
@@ -553,35 +492,31 @@ export default function DraftRoomPage() {
 
                 {/* Info */}
                 <div className="flex-1 text-center md:text-left">
-                  <div className="text-sm uppercase tracking-[0.3em] text-[#e3a83d] font-bold mb-1">
-                    🚨 THE PICK IS IN · R{flash.round} · Pick {flash.slot} (Overall #{flash.pickIndex + 1})
+                  <div className="mb-1 text-sm font-bold text-cash">
+                    The pick is in <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
                   </div>
-                  <div
-                    className="text-3xl md:text-4xl font-black text-[#a3b8ab] mb-2"
-                    style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.03em' }}
-                  >
+                  <div className="mb-2 font-display display-slant text-3xl font-black text-muted md:text-4xl">
                     {flash.team}
                   </div>
                   <div
-                    className="text-5xl md:text-7xl font-black text-white leading-tight"
-                    style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.02em' }}
+                    className="text-5xl md:text-7xl font-black text-chalk leading-tight"
                   >
                     {flash.player}
                   </div>
                   {flash.nflTeam && (
-                    <div className="mt-3 text-xl text-[#a3b8ab] font-semibold">
+                    <div className="mt-3 text-xl text-muted font-semibold">
                       {flash.nflTeam}
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="relative border-t border-white/10 px-6 py-4 flex items-center justify-between gap-3 bg-black/30">
-                <span className="text-xs text-[#a3b8ab]">Auto-closes in 5 seconds</span>
+              <div className="relative border-t border-line px-6 py-4 flex items-center justify-between gap-3 bg-ink-850">
+                <span className="text-xs text-muted">Auto-closes in 5 seconds</span>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-                  className="px-5 py-2.5 rounded-xl bg-[#e3a83d] hover:bg-[#f0bd5a] active:bg-[#cf9530] text-black text-sm font-bold shadow-lg shadow-[#e3a83d]/30"
+                  className="px-5 py-2.5 rounded-xl bg-cash hover:bg-cash-light active:bg-cash-dark text-black text-sm font-bold shadow-lg shadow-cash/30"
                 >
                   Dismiss →
                 </button>
@@ -593,23 +528,23 @@ export default function DraftRoomPage() {
 
       {/* Inline last-pick card — shows below timer after the big animation */}
       {flash && flash.phase === 'small' && (
-        <div className="bg-[#7ec3ea]/10 border border-[#7ec3ea]/40 rounded-2xl p-5 flex items-center gap-4 animate-fade-in">
+        <div className="bg-sky/10 border border-sky/40 rounded-2xl p-5 flex items-center gap-4 animate-fade-in">
           {flash.playerId && (
             <img
               src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
               alt={flash.player}
-              className="w-14 h-14 rounded-full object-cover border-2 border-[#7ec3ea]/60 bg-[#183026] shrink-0"
+              className="w-14 h-14 rounded-full object-cover border-2 border-sky/60 bg-ink-700 shrink-0"
               onError={(e) => { e.currentTarget.style.display = 'none'; }}
             />
           )}
           <div className="flex-1">
-            <div className="text-[10px] uppercase tracking-widest text-[#7ec3ea]">Pick #{flash.pickIndex + 1}</div>
-            <div className="text-lg font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>
+            <div className="text-[10px] text-sky">Pick #{flash.pickIndex + 1}</div>
+            <div className="text-lg font-black text-chalk">
               {flash.team} selects {flash.player}
             </div>
             <div className="flex items-center gap-2 text-xs mt-1">
               <span className={`px-1.5 py-0.5 rounded border font-semibold ${posPill(flash.pos)}`}>{flash.pos}</span>
-              {flash.nflTeam && <span className="text-[#a3b8ab]">{flash.nflTeam}</span>}
+              {flash.nflTeam && <span className="text-muted">{flash.nflTeam}</span>}
             </div>
           </div>
         </div>
@@ -618,42 +553,42 @@ export default function DraftRoomPage() {
       {/* Commissioner can pick on behalf (useful for in-person draft when a
           manager is away from a device). */}
       {currentSlot && draftState.isActive && (
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-          <div className="px-5 py-3 border-b border-[#284636] flex items-center justify-between flex-wrap gap-2">
-            <h2 className="font-semibold text-white text-sm">Make pick for {currentTeam?.teamName}</h2>
+        <div className="overflow-hidden rounded-panel border border-line bg-ink-800">
+          <div className="px-5 py-3 border-b border-line flex items-center justify-between flex-wrap gap-2">
+            <h2 className="font-semibold text-chalk text-sm">Make pick for {currentTeam?.teamName}</h2>
             <div className="flex gap-1.5 flex-wrap">
               <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Search..."
-                className="bg-[#183026] border border-[#284636] rounded-lg px-3 py-1 text-xs text-white focus:outline-none focus:border-[#e3a83d]"
+                className="bg-ink-700 border border-line rounded-lg px-3 py-1 text-xs text-chalk focus:outline-none focus:border-cash"
               />
               {['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DL', 'LB', 'DB'].map(p => (
                 <button
                   key={p}
                   onClick={() => setPosFilter(p)}
                   className={`px-2 py-1 rounded text-[10px] font-semibold ${
-                    posFilter === p ? 'bg-[#e3a83d] text-black' : 'bg-[#183026] text-[#a3b8ab]'
+                    posFilter === p ? 'bg-cash text-black' : 'bg-ink-700 text-muted'
                   }`}
                 >{p}</button>
               ))}
             </div>
           </div>
-          <div className="max-h-80 overflow-y-auto divide-y divide-[#284636]">
+          <div className="max-h-80 overflow-y-auto divide-y divide-line">
             {availablePlayers.length === 0 ? (
-              <div className="px-5 py-6 text-center text-[#6f8a7b] text-sm">No players found</div>
+              <div className="px-5 py-6 text-center text-dim text-sm">No players found</div>
             ) : availablePlayers.map(p => (
               <button
                 key={p.id}
                 onClick={() => handleCommishPick(p.id)}
-                className="w-full px-5 py-2 flex items-center gap-3 hover:bg-[#183026] text-left"
+                className="w-full px-5 py-2 flex items-center gap-3 hover:bg-ink-700 text-left"
               >
-                <span className="text-[10px] font-bold text-[#6f8a7b] w-10 text-right">#{p.adp || '—'}</span>
+                <span className="text-[10px] font-bold text-dim w-10 text-right">#{p.adp || '—'}</span>
                 <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-9 text-center ${posPill(p.position)}`}>
                   {p.position}
                 </span>
-                <span className="flex-1 text-sm text-white truncate">{p.name}</span>
-                <span className="text-xs text-[#a3b8ab] w-10 text-right">{p.team || 'FA'}</span>
+                <span className="flex-1 text-sm text-chalk truncate">{p.name}</span>
+                <span className="text-xs text-muted w-10 text-right">{p.team || 'FA'}</span>
               </button>
             ))}
           </div>
@@ -661,20 +596,20 @@ export default function DraftRoomPage() {
       )}
 
       {/* Full draft board: teams × rounds */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 border-b border-[#284636] flex items-center justify-between">
-          <h2 className="font-semibold text-white text-sm">Draft Board</h2>
-          <div className="text-[10px] text-[#6f8a7b] uppercase tracking-wider">
+      <div className="overflow-hidden rounded-panel border border-line bg-ink-800">
+        <div className="px-5 py-3 border-b border-line flex items-center justify-between">
+          <h2 className="font-semibold text-chalk text-sm">Draft board</h2>
+          <div className="text-[10px] text-dim ">
             Linear · Rounds 1-4 get 120s · 5-{ROUNDS} get 60s
           </div>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-[10px]">
             <thead>
-              <tr className="border-b border-[#284636]">
-                <th className="px-2 py-2 text-left text-[#a3b8ab] sticky left-0 bg-[#11231a] z-10">Round</th>
+              <tr className="border-b border-line">
+                <th className="px-2 py-2 text-left text-muted sticky left-0 bg-ink-800 z-10">Round</th>
                 {teamsBySlot.map(t => (
-                  <th key={t.rosterId} className="px-2 py-2 text-left text-[#a3b8ab] truncate max-w-[120px]">
+                  <th key={t.rosterId} className="px-2 py-2 text-left text-muted truncate max-w-[120px]">
                     {draftPositions[t.rosterId]}. {t.teamName}
                   </th>
                 ))}
@@ -682,8 +617,8 @@ export default function DraftRoomPage() {
             </thead>
             <tbody>
               {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(round => (
-                <tr key={round} className="border-b border-[#284636]">
-                  <td className="px-2 py-2 font-bold text-[#a3b8ab] sticky left-0 bg-[#11231a] z-10">R{round}</td>
+                <tr key={round} className="border-b border-line">
+                  <td className="px-2 py-2 font-bold text-muted sticky left-0 bg-ink-800 z-10">R{round}</td>
                   {teamsBySlot.map(team => {
                     const slot = draftPositions[team.rosterId];
                     const pick = pickByCell[`${round}_${slot}`];
@@ -695,20 +630,20 @@ export default function DraftRoomPage() {
                       // true drafter so it's obvious who selected the player.
                       const drafter = teams.find(t => t.rosterId === pick.rosterId);
                       return (
-                        <td key={team.rosterId} className={`px-2 py-1.5 align-top ${posBoxOn(pick.position)} border-l border-[#284636] ${PLACE_CELL[places[pick.rosterId]] || ''}`}>
-                          <div className="text-[10px] font-bold text-white truncate max-w-[120px]">
+                        <td key={team.rosterId} className={`px-2 py-1.5 align-top ${posBoxOn(pick.position)} border-l border-line ${PLACE_CELL[places[pick.rosterId]] || ''}`}>
+                          <div className="text-[10px] font-bold text-chalk truncate max-w-[120px]">
                             {pick.playerName}
                           </div>
                           <div className="text-[9px] opacity-80 truncate max-w-[120px]">
                             {pick.position}{pick.nflTeam ? ` · ${pick.nflTeam}` : ''}
                           </div>
                           {drafter && (
-                            <div className="text-[9px] font-semibold text-[#e3a83d] truncate max-w-[120px] mt-0.5">
+                            <div className="text-[9px] font-semibold text-cash truncate max-w-[120px] mt-0.5">
                               by {drafter.teamName}
                             </div>
                           )}
                           {drafter?.displayName && (
-                            <div className="text-[9px] text-[#a3b8ab] truncate max-w-[120px]">
+                            <div className="text-[9px] text-muted truncate max-w-[120px]">
                               {drafter.displayName}
                             </div>
                           )}
@@ -736,31 +671,31 @@ export default function DraftRoomPage() {
                     return (
                       <td
                         key={team.rosterId}
-                        className={`px-2 py-1.5 border-l border-[#284636] align-top ${
+                        className={`px-2 py-1.5 border-l border-line align-top ${
                           isOnTheClock
-                            ? 'bg-[#e3a83d]/15 animate-pulse'
+                            ? 'bg-cash/15 animate-pulse'
                             : isSkipped
-                              ? 'bg-[#183026] opacity-50'
+                              ? 'bg-ink-700 opacity-50'
                               : PLACE_CELL[places[owner.rosterId]] || ''
                         }`}
                       >
                         <div className={`text-[10px] font-semibold truncate max-w-[120px] ${
-                          isSkipped ? 'text-[#6f8a7b] line-through' : 'text-white'
+                          isSkipped ? 'text-dim line-through' : 'text-chalk'
                         }`}>
                           {owner?.teamName || '—'}
                         </div>
                         {tradedFrom && !isSkipped && (
-                          <div className="text-[9px] text-[#ff7a45] truncate max-w-[120px]">
+                          <div className="text-[9px] text-signal truncate max-w-[120px]">
                             via {tradedFrom.teamName}
                           </div>
                         )}
                         {isSkipped && (
-                          <div className="text-[9px] text-[#ff7a45] font-bold mt-0.5">
-                            ROSTER FULL
+                          <div className="text-[9px] text-signal font-bold mt-0.5">
+                            Roster full
                           </div>
                         )}
                         {isOnTheClock && (
-                          <div className="text-[9px] text-[#e3a83d] font-bold mt-0.5">ON THE CLOCK</div>
+                          <div className="text-[9px] text-cash font-bold mt-0.5">On the clock</div>
                         )}
                       </td>
                     );

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useStore, { LOTTERY_SIZE, LOTTERY_SPIN_MS, lotteryProbabilities, pickHolder, SEASON, LEAGUE_NAME } from '../store';
-import { Page, Card, CardHeader, Button, Notice, TeamAvatar, toast, cx } from '../components/ui';
+import { Page, Card, CardHeader, Button, Notice, TeamAvatar, toast, cx, ask } from '../components/ui';
 
 // Wedge colors, one per lottery team (slot 1..4).
-const WEDGE = ['#e3a83d', '#7ec3ea', '#ff7a45', '#62d098'];
+const WEDGE = ['#36e08c', '#5db7ff', '#ff5b3a', '#ffc941'];
 const PEG_DEG = 15; // a rim peg every 15° — each one "clicks" past the pointer
 
 const ORDINAL = n => {
@@ -80,8 +80,8 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
       <div className={cx('absolute inset-[6%] rounded-full blur-2xl transition-opacity duration-500', spinning ? 'opacity-70' : 'opacity-30')} style={{ background: 'radial-gradient(circle, rgba(227,168,61,0.55), transparent 70%)' }} />
       <svg viewBox="0 0 400 400" className="relative h-full w-full drop-shadow-[0_18px_30px_rgba(0,0,0,0.55)]" role="img" aria-label="Lottery wheel">
         {/* outer ring */}
-        <circle cx={C} cy={C} r={198} fill="#0a1510" />
-        <circle cx={C} cy={C} r={196} fill="none" stroke="#e3a83d" strokeWidth="3" />
+        <circle cx={C} cy={C} r={198} fill="#0a0f1c" />
+        <circle cx={C} cy={C} r={196} fill="none" stroke="#36e08c" strokeWidth="3" />
         <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: '200px 200px' }}>
           {arcs.length === 1 ? (
             <circle cx={C} cy={C} r={R} fill={colorFor(arcs[0].rosterId)} />
@@ -91,7 +91,7 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
                 key={a.rosterId}
                 d={wedgePath(C, C, R, a.a0, a.a1)}
                 fill={colorFor(a.rosterId)}
-                stroke="#0a1510"
+                stroke="#0a0f1c"
                 strokeWidth="3"
                 opacity={highlight && highlight !== a.rosterId ? 0.35 : 1}
               />
@@ -112,8 +112,8 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
                   textAnchor="middle"
                   dominantBaseline="middle"
                   transform={`rotate(${mid % 360 < 180 ? -90 : 90} ${C} ${C - R * 0.56})`}
-                  fill="#0a1510"
-                  style={{ fontFamily: "'Big Shoulders Display', sans-serif", fontWeight: 800, fontSize: a.span < 40 ? 15 : 20, letterSpacing: '0.02em' }}
+                  fill="#0a0f1c"
+                  style={{ fontFamily: "Archivo, sans-serif", fontWeight: 800, fontSize: a.span < 40 ? 15 : 20, letterSpacing: '0.02em' }}
                 >
                   {name}
                 </text>
@@ -122,8 +122,8 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
                   y={C - R * 0.88}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fill="#0a1510"
-                  style={{ fontFamily: "'Big Shoulders Display', sans-serif", fontWeight: 900, fontSize: 18 }}
+                  fill="#0a0f1c"
+                  style={{ fontFamily: "Archivo, sans-serif", fontWeight: 900, fontSize: 18 }}
                 >
                   {Math.round((a.weight / total) * 100)}%
                 </text>
@@ -133,7 +133,7 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
           {/* rim pegs */}
           {Array.from({ length: 360 / PEG_DEG }, (_, i) => {
             const a = ((i * PEG_DEG - 90) * Math.PI) / 180;
-            return <circle key={i} cx={C + 191 * Math.cos(a)} cy={C + 191 * Math.sin(a)} r="3" fill="#f3f0e4" opacity="0.85" />;
+            return <circle key={i} cx={C + 191 * Math.cos(a)} cy={C + 191 * Math.sin(a)} r="3" fill="#f3f5f9" opacity="0.85" />;
           })}
         </g>
         <defs>
@@ -143,15 +143,15 @@ function Wheel({ segments, teamsById, colorFor, angle, spinning, highlight }) {
           </radialGradient>
         </defs>
         {/* hub */}
-        <circle cx={C} cy={C} r="40" fill="#0c1a13" stroke="#e3a83d" strokeWidth="3" />
-        <text x={C} y={C + 1} textAnchor="middle" dominantBaseline="middle" fill="#e3a83d" style={{ fontFamily: "'Big Shoulders Display', sans-serif", fontWeight: 900, fontSize: 22 }}>
+        <circle cx={C} cy={C} r="40" fill="#121a2c" stroke="#36e08c" strokeWidth="3" />
+        <text x={C} y={C + 1} textAnchor="middle" dominantBaseline="middle" fill="#36e08c" style={{ fontFamily: "Archivo, sans-serif", fontWeight: 900, fontSize: 22 }}>
           {SEASON}
         </text>
       </svg>
       {/* pointer */}
       <svg viewBox="0 0 40 48" className={cx('absolute left-1/2 top-[-2%] w-[10%] -translate-x-1/2 drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)]', spinning && 'animate-[pointer-wiggle_120ms_ease-in-out_infinite]')}>
-        <path d="M20 46 L4 8 Q20 -4 36 8 Z" fill="#f3f0e4" stroke="#0a1510" strokeWidth="2.5" />
-        <circle cx="20" cy="13" r="4" fill="#e3a83d" />
+        <path d="M20 46 L4 8 Q20 -4 36 8 Z" fill="#f3f5f9" stroke="#0a0f1c" strokeWidth="2.5" />
+        <circle cx="20" cy="13" r="4" fill="#36e08c" />
       </svg>
     </div>
   );
@@ -204,7 +204,7 @@ export default function LotteryPage() {
   const participants = started ? lottery.participants : slotTeams;
   const ready = participants.every(Boolean);
 
-  const colorFor = useCallback(rid => WEDGE[Math.max(0, participants.indexOf(rid))] || '#3a5c4a', [participants]);
+  const colorFor = useCallback(rid => WEDGE[Math.max(0, participants.indexOf(rid))] || '#3a4766', [participants]);
 
   // ---------- Odds editor (local draft, saved on blur / preset) ----------
   const [draftOdds, setDraftOdds] = useState(lottery.odds);
@@ -310,16 +310,16 @@ export default function LotteryPage() {
     }
   };
 
-  const onApply = () => {
-    if (!window.confirm('Lock in picks 1–4 from the lottery? This rewrites draft slots 1–4.')) return;
+  const onApply = async () => {
+    if (!await ask('Lock in picks 1–4 from the lottery? This rewrites draft slots 1–4.')) return;
     run(applyLottery, 'Draft order updated');
   };
-  const onReset = () => {
-    if (!window.confirm('Clear the lottery results and start over?')) return;
+  const onReset = async () => {
+    if (!await ask('Clear the lottery results and start over?')) return;
     run(resetLottery, 'Lottery reset');
   };
-  const onStandings = () => {
-    if (!window.confirm('Set all 12 draft slots from Sleeper’s regular-season standings? Worst record picks 1st.')) return;
+  const onStandings = async () => {
+    if (!await ask('Set all 12 draft slots from Sleeper’s regular-season standings? Worst record picks 1st.')) return;
     run(setDraftPositionsFromStandings, 'Draft slots set from standings');
   };
 
@@ -337,12 +337,12 @@ export default function LotteryPage() {
             key={i}
             className={cx(
               'flex items-center gap-3 rounded-2xl border px-3 py-3 transition-all',
-              rid ? 'border-white/[0.08] bg-white/[0.04] animate-pop-in' : 'border-dashed border-white/[0.1]',
-              isNext && 'border-gold/50 bg-gold/[0.05]'
+              rid ? 'border-line bg-ink-750 animate-pop-in' : 'border-dashed border-line',
+              isNext && 'border-cash/50 bg-cash/[0.05]'
             )}
           >
-            <div className={cx('flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl font-display leading-none', rid ? 'text-turf-900' : 'bg-white/[0.04] text-dim')} style={rid ? { background: colorFor(rid) } : undefined}>
-              <span className="text-[10px] font-bold opacity-80">PICK</span>
+            <div className={cx('flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl font-display leading-none', rid ? 'text-ink-900' : 'bg-ink-750 text-dim')} style={rid ? { background: colorFor(rid) } : undefined}>
+              <span className="text-[10px] font-bold opacity-80">Pick</span>
               <span className="text-2xl font-black">{i + 1}</span>
             </div>
             {team ? (
@@ -354,12 +354,12 @@ export default function LotteryPage() {
                   {(() => {
                     const holder = pickHolder(teamAssets, rid, 1);
                     return holder && holder !== rid ? (
-                      <div className="truncate text-xs font-semibold text-flag">1st-rounder owned by {teamsById[holder]?.teamName}</div>
+                      <div className="truncate text-xs font-semibold text-signal">1st-rounder owned by {teamsById[holder]?.teamName}</div>
                     ) : null;
                   })()}
                 </div>
                 {moved !== 0 && (
-                  <span className={cx('rounded-full px-2 py-1 text-xs font-bold', moved > 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-red-500/15 text-red-300')}>
+                  <span className={cx('rounded-full px-2 py-1 text-xs font-bold', moved > 0 ? 'bg-cash/15 text-cash' : 'bg-signal/15 text-signal-light')}>
                     {moved > 0 ? `▲ ${moved}` : `▼ ${-moved}`}
                   </span>
                 )}
@@ -389,12 +389,12 @@ export default function LotteryPage() {
     <div className={cx('grid gap-6', present ? 'lg:grid-cols-[1.2fr_1fr] items-center' : 'md:grid-cols-[1.1fr_1fr] md:items-start')}>
       <div className="relative">
         {landedOn && !done && (
-          <div className="mb-3 text-center font-display text-2xl font-extrabold text-gold animate-pop-in">
+          <div className="mb-3 text-center font-display text-2xl font-extrabold text-cash animate-pop-in">
             {teamsById[landedOn]?.teamName} gets pick #{lottery.spin.pick}
           </div>
         )}
         {done && (
-          <div className="mb-3 text-center font-display text-2xl font-extrabold text-gold animate-pop-in">
+          <div className="mb-3 text-center font-display text-2xl font-extrabold text-cash animate-pop-in">
             {teamsById[lottery.results[0]]?.teamName} wins the #1 pick
           </div>
         )}
@@ -420,11 +420,11 @@ export default function LotteryPage() {
   // ---------- Render ----------
   if (present) {
     return (
-      <div className="fixed inset-0 z-[55] overflow-y-auto bg-turf-950" style={{ backgroundImage: 'radial-gradient(90% 60% at 50% 0%, rgba(227,168,61,0.16), transparent 60%)' }}>
+      <div className="fixed inset-0 z-[55] overflow-y-auto bg-ink-950" style={{ backgroundImage: 'radial-gradient(90% 60% at 50% 0%, rgba(227,168,61,0.16), transparent 60%)' }}>
         <div className="mx-auto flex min-h-full max-w-6xl flex-col px-4 py-6 md:px-10 md:py-10">
           <div className="mb-6 flex items-center justify-between gap-3">
             <div>
-              <div className="font-display text-4xl font-black leading-none text-gold md:text-6xl">{SEASON} Draft Lottery</div>
+              <div className="font-display text-4xl font-black leading-none text-cash md:text-6xl">{SEASON} Draft Lottery</div>
               <div className="mt-1 text-sm text-muted md:text-base">{LEAGUE_NAME}</div>
             </div>
             <div className="flex gap-2">
@@ -462,7 +462,7 @@ export default function LotteryPage() {
       )}
 
       {lottery.applied && (
-        <Notice tone="gold" title="Lottery complete">
+        <Notice tone="cash" title="Lottery complete">
           Picks 1–4 are locked into the {SEASON} draft order.
         </Notice>
       )}
@@ -481,14 +481,14 @@ export default function LotteryPage() {
               <button
                 key={p.label}
                 onClick={() => { setDraftOdds(p.odds); saveOdds(p.odds); }}
-                className={cx('h-8 shrink-0 rounded-full px-3 text-xs font-bold', p.odds.every((v, i) => v === Number(draftOdds[i])) ? 'bg-chalk text-turf-900' : 'bg-white/[0.06] text-muted hover:text-chalk')}
+                className={cx('h-8 shrink-0 rounded-full px-3 text-xs font-bold', p.odds.every((v, i) => v === Number(draftOdds[i])) ? 'bg-chalk text-ink-900' : 'bg-ink-700 text-muted hover:text-chalk')}
               >
                 {p.label} {p.odds.join('/')}
               </button>
             ))}
           </div>
         )}
-        <div className="divide-y divide-white/[0.05]">
+        <div className="divide-y divide-line">
           {Array.from({ length: LOTTERY_SIZE }, (_, i) => {
             const rid = participants[i];
             const team = rid ? teamsById[rid] : null;
@@ -503,18 +503,18 @@ export default function LotteryPage() {
                 </div>
                 {isCommish && !oddsLocked ? (
                   <div className="flex items-center gap-1">
-                    <button aria-label="Lower odds" className="h-10 w-10 rounded-lg bg-white/[0.06] text-lg font-bold text-chalk active:bg-white/[0.1]" onClick={() => setDraftOdds(o => o.map((v, j) => (j === i ? Math.max(0, Number(v) - 5) : v)))}>−</button>
+                    <button aria-label="Lower odds" className="h-10 w-10 rounded-lg bg-ink-700 text-lg font-bold text-chalk active:bg-ink-600" onClick={() => setDraftOdds(o => o.map((v, j) => (j === i ? Math.max(0, Number(v) - 5) : v)))}>−</button>
                     <label className="relative">
                       <span className="sr-only">Odds for {team?.teamName || `slot ${i + 1}`}</span>
                       <input
                         inputMode="numeric"
                         value={draftOdds[i]}
                         onChange={e => { const v = e.target.value.replace(/[^0-9]/g, '').slice(0, 3); setDraftOdds(o => o.map((x, j) => (j === i ? v : x))); }}
-                        className="h-10 w-14 rounded-lg border border-white/[0.08] bg-black/25 pr-4 text-center font-display text-xl font-bold text-chalk focus:border-gold/60 focus:outline-none"
+                        className="h-10 w-14 rounded-lg border border-line bg-ink-850 pr-4 text-center font-display text-xl font-bold text-chalk focus:border-cash/60 focus:outline-none"
                       />
                       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-dim">%</span>
                     </label>
-                    <button aria-label="Raise odds" className="h-10 w-10 rounded-lg bg-white/[0.06] text-lg font-bold text-chalk active:bg-white/[0.1]" onClick={() => setDraftOdds(o => o.map((v, j) => (j === i ? Math.min(100, Number(v) + 5) : v)))}>+</button>
+                    <button aria-label="Raise odds" className="h-10 w-10 rounded-lg bg-ink-700 text-lg font-bold text-chalk active:bg-ink-600" onClick={() => setDraftOdds(o => o.map((v, j) => (j === i ? Math.min(100, Number(v) + 5) : v)))}>+</button>
                   </div>
                 ) : (
                   <div className="font-display text-2xl font-extrabold text-chalk">{lottery.odds[i]}%</div>
@@ -524,8 +524,8 @@ export default function LotteryPage() {
           })}
         </div>
         {isCommish && !oddsLocked && (
-          <div className="flex items-center justify-between gap-3 border-t border-white/[0.05] px-4 py-3">
-            <span className={cx('text-sm font-semibold', oddsTotal === 100 ? 'text-muted' : 'text-red-300')}>
+          <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+            <span className={cx('text-sm font-semibold', oddsTotal === 100 ? 'text-muted' : 'text-signal-light')}>
               Total {oddsTotal}%{oddsTotal !== 100 && ' — needs to be 100%'}
             </span>
             <Button variant="primary" size="sm" disabled={!oddsDirty || oddsTotal !== 100} onClick={() => saveOdds()}>Save odds</Button>
@@ -546,7 +546,7 @@ export default function LotteryPage() {
             </thead>
             <tbody>
               {probs.map((row, i) => (
-                <tr key={i} className="border-t border-white/[0.05]">
+                <tr key={i} className="border-t border-line">
                   <td className="max-w-[9rem] truncate py-2 pr-2 font-semibold text-chalk">
                     <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: WEDGE[i] }} />
                     {teamsById[participants[i]]?.teamName || `Slot ${i + 1}`}
@@ -571,7 +571,7 @@ export default function LotteryPage() {
             <Button variant="ghost" disabled={busy || started} onClick={onStandings}>Fill slots from Sleeper standings</Button>
             <Button variant="ghost" onClick={() => setSoundOn(s => !s)}>{soundOn ? 'Sound on' : 'Sound off'}</Button>
           </div>
-          {oddsDirty && !started && <div className="mt-2 text-xs text-flag">Save the odds before starting.</div>}
+          {oddsDirty && !started && <div className="mt-2 text-xs text-signal">Save the odds before starting.</div>}
         </Card>
       )}
 

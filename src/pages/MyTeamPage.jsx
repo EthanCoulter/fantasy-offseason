@@ -11,22 +11,22 @@ const YEAR = YEARS[0];
 function PickChip({ pick, mine }) {
   const traded = pick.originalRosterId !== mine;
   return (
-    <div className={cx('flex h-14 min-w-[4.25rem] shrink-0 flex-col items-center justify-center rounded-xl border px-2', traded ? 'border-flag/30 bg-flag/[0.07]' : 'border-white/[0.07] bg-white/[0.04]')}>
-      <div className="font-display text-xl font-extrabold leading-none text-chalk">
+    <div className={cx('relative flex h-[58px] min-w-[4.5rem] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[14px] px-2', traded ? 'bg-signal/[0.1]' : 'bg-ink-700')}>
+      {traded && <span className="absolute inset-x-0 top-0 h-[3px] bg-signal" />}
+      <div className="font-display text-[19px] font-extrabold leading-none tabular text-chalk">
         {pick.position ? `${pick.round}.${String(pick.position).padStart(2, '0')}` : `R${pick.round}`}
       </div>
-      <div className={cx('mt-0.5 text-[10px] font-semibold', traded ? 'text-flag' : 'text-dim')}>{traded ? 'via trade' : 'own'}</div>
+      <div className={cx('mt-1 text-[10px] font-semibold', traded ? 'text-signal-light' : 'text-dim')}>{traded ? 'Acquired' : 'Own'}</div>
     </div>
   );
 }
 
-function QuickCard({ onClick, value, label, tone = 'chalk', hint }) {
-  const tones = { chalk: 'text-chalk', gold: 'text-gold', sky: 'text-sky', flag: 'text-flag' };
+function StatCell({ onClick, value, label, tone = 'chalk' }) {
+  const tones = { chalk: 'text-chalk', cash: 'text-cash', sky: 'text-sky', signal: 'text-signal-light', flag: 'text-signal-light' };
   return (
-    <button onClick={onClick} className="rounded-2xl border border-white/[0.06] bg-white/[0.035] p-3.5 text-left transition-colors hover:bg-white/[0.06] active:bg-white/[0.08]">
-      <div className={cx('font-display text-3xl font-extrabold leading-none', tones[tone])}>{value}</div>
-      <div className="mt-1.5 text-xs font-semibold text-muted">{label}</div>
-      {hint && <div className="mt-0.5 text-[11px] text-dim">{hint}</div>}
+    <button onClick={onClick} className="press flex flex-col items-start px-4 py-3.5 text-left active:bg-ink-700">
+      <div className={cx('font-display display-slant text-[28px] font-black leading-none tabular', tones[tone])}>{value}</div>
+      <div className="mt-1.5 text-[12px] font-medium text-muted">{label}</div>
     </button>
   );
 }
@@ -57,52 +57,59 @@ export default function MyTeamPage({ onNavigate }) {
   const lotteryLive = lottery?.participants?.includes(myRosterId) && !lottery?.applied;
 
   return (
-    <div className="space-y-5">
-      {/* Hero */}
-      <Card className={cx('relative overflow-hidden p-5', myPlace === 1 && 'border-[#ffd36b]/40 bg-gradient-to-b from-[#2a2410] to-turf-850', myPlace === 2 && 'border-[#cfd8e0]/30', myPlace === 3 && 'border-[#d9925a]/30')}>
+    <div className="space-y-3.5">
+      {/* Hero: broadcast lower-third with a jersey-style slot number */}
+      <section className={cx('relative overflow-hidden rounded-panel border bg-ink-800', myPlace === 1 ? 'border-medal/40' : 'border-line')}>
         {myPlace === 1 && <Fireworks intensity={1.2} />}
-        <div className="pointer-events-none absolute -right-6 -top-8 select-none font-display text-[9rem] font-black leading-none text-white/[0.04]" aria-hidden>
-          {draftPos || '—'}
-        </div>
-        <div className="relative flex items-center gap-4">
-          <TeamAvatar team={myTeam} size={60} className="ring-2 ring-gold/40" />
+        <div className="relative flex items-center gap-3.5 px-4 pb-4 pt-4">
+          <TeamAvatar team={myTeam} size={56} />
           <div className="min-w-0 flex-1">
-            {myPlace && <div className="mb-2"><PlaceBanner place={myPlace} /></div>}
-            <h1 className={cx('truncate font-display text-3xl font-extrabold leading-none', myPlace === 1 ? 'champ-text' : 'text-chalk')}>{myTeam.teamName}</h1>
-            <p className="mt-1 truncate text-sm text-muted">
-              {myTeam.displayName} <span className="text-dim">·</span> {myTeam.wins}–{myTeam.losses}
+            <h1 className={cx('line-clamp-2 font-display display-slant text-[26px] font-black leading-[0.98] tracking-tight', myPlace === 1 ? 'champ-text' : 'text-chalk')}>{myTeam.teamName}</h1>
+            <p className="mt-1 truncate text-[13px] text-muted">
+              {myTeam.displayName} <span className="px-1 text-dim">/</span> <span className="tabular">{myTeam.wins}–{myTeam.losses}</span>
             </p>
           </div>
         </div>
-        <div className="relative mt-5 flex items-end justify-between gap-4 border-t border-white/[0.06] pt-4">
-          <div>
-            <div className="text-xs font-semibold text-muted">{YEAR} draft slot</div>
-            <div className="font-display text-5xl font-black leading-none text-gold">{draftPos ? `#${draftPos}` : 'TBD'}</div>
+        {myPlace && <div className="relative px-4 pb-4"><PlaceBanner place={myPlace} /></div>}
+        <div className="relative flex items-stretch border-t border-line">
+          <div className="flex flex-1 flex-col justify-center px-4 py-4">
+            <div className="text-[12px] font-medium text-muted">{YEAR} draft slot</div>
+            <div className="mt-1 text-[15px] font-semibold text-chalk">
+              {draftPos ? <>{draftPos}{['th', 'st', 'nd', 'rd'][draftPos] || 'th'} pick, every round</> : 'Not set yet'}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {draftState?.isActive && (
+                <button onClick={() => onNavigate?.('draft')} className="press flex h-8 items-center gap-2 rounded-full bg-signal px-3 text-[12px] font-bold text-chalk">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-white" /> Draft is live
+                </button>
+              )}
+              {inLottery && (
+                <button onClick={() => onNavigate?.('lottery')} className="press h-8 rounded-full bg-cash/15 px-3 text-[12px] font-bold text-cash">
+                  {lotteryLive ? 'Lottery is live' : 'In the lottery'}
+                </button>
+              )}
+            </div>
           </div>
-          {inLottery && (
-            <button onClick={() => onNavigate?.('lottery')} className="rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold">
-              {lotteryLive ? 'Lottery is live' : 'In the lottery'}
-            </button>
-          )}
-          {draftState?.isActive && (
-            <button onClick={() => onNavigate?.('draft')} className="rounded-full bg-red-500 px-3 py-1.5 text-xs font-bold text-white">
-              Draft is live
-            </button>
-          )}
+          <div className="relative flex w-[44%] items-center justify-center overflow-hidden bg-cash">
+            <span className="absolute inset-y-0 -left-4 w-8 -skew-x-12 bg-ink-800" aria-hidden />
+            <span className="font-display display-slant pl-3 text-[84px] font-black leading-none tracking-tighter tabular text-ink-950">
+              {draftPos || '–'}
+            </span>
+          </div>
         </div>
-      </Card>
+      </section>
 
-      {/* Quick stats */}
-      <div className="grid grid-cols-3 gap-2.5">
-        <QuickCard onClick={() => onNavigate?.('keepers')} value={`${keeperCount}/${keeperMax}`} label="Keepers" tone={keeperCount >= keeperMax ? 'gold' : 'chalk'} />
-        <QuickCard onClick={() => onNavigate?.('draft')} value={thisYearPicks.length} label={`${YEAR} picks`} tone="sky" />
-        <QuickCard onClick={() => onNavigate?.('trades')} value={incoming || completedTrades.length} label={incoming ? 'Offers waiting' : 'Trades made'} tone={incoming ? 'gold' : 'flag'} />
+      {/* Quick stats: one strip, three cells */}
+      <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-panel border border-line bg-ink-800">
+        <StatCell onClick={() => onNavigate?.('keepers')} value={`${keeperCount}/${keeperMax}`} label="Keepers" tone={keeperCount >= keeperMax ? 'cash' : 'chalk'} />
+        <StatCell onClick={() => onNavigate?.('draft')} value={thisYearPicks.length} label={`${YEAR} picks`} tone="sky" />
+        <StatCell onClick={() => onNavigate?.('trades')} value={incoming || completedTrades.length} label={incoming ? 'Offers waiting' : 'Trades made'} tone={incoming ? 'cash' : 'chalk'} />
       </div>
 
       <Podium compact />
 
       {(burned.offense > 0 || burned.defense > 0) && (
-        <Notice tone="flag" title="Keeper slots used in trades">
+        <Notice tone="signal" title="Keeper slots used in trades">
           {burned.offense > 0 && <>You can keep {maxSlots.offense} of {BASE_OFFENSE_KEEPERS} offensive players. </>}
           {burned.defense > 0 && <>You can keep {maxSlots.defense} of {BASE_DEFENSE_KEEPERS} defenders.</>}
         </Notice>
@@ -114,7 +121,7 @@ export default function MyTeamPage({ onNavigate }) {
         {keeperCount === 0 ? (
           <EmptyState title="No keepers yet">Pick who you're keeping on the Keepers tab.</EmptyState>
         ) : (
-          <div className="divide-y divide-white/[0.05] pb-1">
+          <div className="divide-y divide-line pb-1">
             {assets.players.map(player => (
               <PlayerRow key={player.id} player={player} />
             ))}
@@ -140,7 +147,7 @@ export default function MyTeamPage({ onNavigate }) {
       {completedTrades.length > 0 && (
         <Card>
           <CardHeader title="Your trades" meta={completedTrades.length} />
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {completedTrades.map(trade => {
               const iSent = trade.fromRosterId === myRosterId;
               const other = teams.find(t => t.rosterId === (iSent ? trade.toRosterId : trade.fromRosterId));
@@ -157,11 +164,11 @@ export default function MyTeamPage({ onNavigate }) {
                   <div className="grid grid-cols-2 gap-3 text-[13px]">
                     <div>
                       <div className="mb-0.5 text-[11px] font-semibold text-dim">Sent</div>
-                      {sent.map(a => <div key={a.id} className="text-red-300">{fmt(a)}</div>)}
+                      {sent.map(a => <div key={a.id} className="text-signal-light">− {fmt(a)}</div>)}
                     </div>
                     <div>
                       <div className="mb-0.5 text-[11px] font-semibold text-dim">Got</div>
-                      {got.map(a => <div key={a.id} className="text-emerald-300">{fmt(a)}</div>)}
+                      {got.map(a => <div key={a.id} className="text-cash">+ {fmt(a)}</div>)}
                     </div>
                   </div>
                 </div>

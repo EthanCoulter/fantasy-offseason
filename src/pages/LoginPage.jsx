@@ -14,40 +14,46 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen px-4 pb-10 pt-[max(2.5rem,env(safe-area-inset-top))]">
+    <div className="min-h-[100dvh] px-4 pb-12 pt-[max(2rem,env(safe-area-inset-top))]">
       <div className="mx-auto w-full max-w-lg">
-        <header className="mb-8">
-          <h1 className="font-display text-[4.5rem] font-black leading-[0.8] text-gold sm:text-[5.5rem]">{LEAGUE_NAME}</h1>
-          <p className="mt-4 max-w-xs text-base text-muted">
-            The <span className="font-semibold text-chalk">{SEASON}</span> offseason. Keepers, trades, the lottery and the draft.
-          </p>
+        <header className="mb-8 pt-4">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 -skew-x-6 items-center justify-center rounded-[10px] bg-cash font-display text-[20px] font-black italic text-ink-950"><span className="skew-x-6">$</span></span>
+            <span className="rounded-full bg-ink-700 px-3 py-1 text-[12px] font-semibold text-muted">{SEASON} offseason</span>
+          </div>
+          <h1 className="mt-5 font-display display-slant text-[3.4rem] font-black leading-[0.88] tracking-tight text-chalk sm:text-[4.25rem]">
+            {LEAGUE_NAME}
+          </h1>
+          <p className="mt-3 max-w-xs text-[15px] leading-snug text-muted">Keepers, trades, the lottery and the draft, all in one place.</p>
         </header>
 
-        <h2 className="mb-3 font-display text-2xl font-bold text-chalk">Who are you?</h2>
+        <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-muted">Pick your team</h2>
         {teams.length === 0 ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-muted">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-gold border-t-transparent" />
+          <div className="flex items-center gap-2 rounded-panel bg-ink-800 px-4 py-6 text-sm text-muted">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-cash border-t-transparent" />
             Loading teams from Sleeper…
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {teams.map(t => (
+          <div className="overflow-hidden rounded-panel border border-line bg-ink-800">
+            {teams.map((t, i) => (
               <button
                 key={t.rosterId}
                 onClick={() => setCurrentUser(t.rosterId, false)}
-                className="group flex min-h-[7.5rem] flex-col items-center justify-center gap-2 rounded-2xl border border-white/[0.06] bg-gradient-to-b from-turf-800 to-turf-850 p-3 text-center shadow-card transition-all hover:border-gold/40 active:scale-[0.98]"
+                className={`flex min-h-[64px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-ink-750 active:bg-ink-700 ${i > 0 ? 'border-t border-line' : ''}`}
               >
-                <TeamAvatar team={t} size={48} className="ring-2 ring-transparent transition group-hover:ring-gold/50" />
-                <div className="w-full min-w-0">
-                  <div className="truncate text-sm font-bold text-chalk">{t.teamName}</div>
-                  <div className="truncate text-xs text-dim">{t.displayName}</div>
+                <TeamAvatar team={t} size={42} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold text-chalk">{t.teamName}</div>
+                  <div className="truncate text-[13px] text-dim">{t.displayName}</div>
                 </div>
+                <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-dim" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="m8 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </button>
             ))}
           </div>
         )}
 
-        <button onClick={() => { setCommishOpen(true); setError(''); }} className="mt-8 w-full rounded-2xl border border-dashed border-white/10 py-4 text-sm font-semibold text-muted hover:text-chalk">
+        <button onClick={() => { setCommishOpen(true); setError(''); }} className="press mt-4 flex h-14 w-full items-center justify-center gap-2 rounded-panel bg-ink-800 text-[14px] font-semibold text-muted hover:text-chalk">
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>
           Commissioner sign-in
         </button>
       </div>
@@ -67,9 +73,9 @@ export default function LoginPage() {
             value={password}
             onChange={e => { setPassword(e.target.value); setError(''); }}
             onKeyDown={e => e.key === 'Enter' && handleCommish()}
-            className="h-12 w-full rounded-xl border border-white/[0.08] bg-black/25 px-4 text-chalk focus:border-gold/60 focus:outline-none"
+            className="h-12 w-full rounded-[14px] border border-transparent bg-ink-700 px-4 text-chalk focus:border-cash/60 focus:outline-none"
           />
-          {error && <p role="alert" className="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+          {error && <p role="alert" className="mt-3 text-sm font-medium text-signal-light">{error}</p>}
         </div>
       </Sheet>
     </div>

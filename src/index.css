@@ -1,60 +1,55 @@
-@import url('https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Figtree:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-
-/* Belt-and-suspenders: lock the document to viewport width. Even if a
-   stray child is a few pixels too wide we'd rather clip it than let the
-   browser auto-zoom the whole page out on mobile. */
+/* Lock the document to viewport width. clip (not hidden) keeps sticky working. */
 html, body {
   overflow-x: hidden;
-  /* clip (not hidden) so position: sticky keeps working in modern browsers */
   overflow-x: clip;
   max-width: 100vw;
   -webkit-text-size-adjust: 100%;
 }
 
+html { background: #0a0f1c; color-scheme: dark; }
+
 body {
-  background-color: #0c1a13;
-  /* Stadium light from above plus faint mow bands across the field. */
-  background-image:
-    radial-gradient(120% 60% at 50% -10%, rgba(227, 168, 61, 0.10), rgba(0, 0, 0, 0) 60%),
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0 110px, rgba(0, 0, 0, 0) 110px 220px);
-  background-attachment: fixed;
-  color: #f3f0e4;
-  font-family: 'Figtree', sans-serif;
+  background: #0a0f1c;
+  color: #f3f5f9;
+  font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: 'ss01', 'tnum' 0;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
+
+/* Broadcast display type: wide, heavy, slanted. One family, two widths. */
+.font-display {
+  font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif;
+  font-stretch: 112%;
+  font-variation-settings: 'wdth' 112;
+  letter-spacing: -0.01em;
+}
+.display-slant { font-style: italic; }
+h1, h2, h3 { font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif; }
 
 .tabular { font-variant-numeric: tabular-nums; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-h1, h2, h3 { font-family: 'Big Shoulders Display', sans-serif; letter-spacing: 0.01em; }
+/* Pressable surfaces sink a touch under the finger, like native controls. */
+.press { transition: transform 120ms ease, background-color 150ms ease; }
+.press:active { transform: scale(0.97); }
 
-/* Sideline yard markers: short chalk hashes every 5 "yards" down an edge. */
-.yard-hashes {
-  background-image: repeating-linear-gradient(
-    180deg,
-    rgba(243, 240, 228, 0.22) 0 2px,
-    transparent 2px 28px
-  );
-  background-size: 8px 100%;
-  background-repeat: no-repeat;
-  background-position: right top;
-}
-
-:focus-visible { outline: 2px solid #e3a83d; outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid #36e08c; outline-offset: 2px; border-radius: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: #11231a; }
-::-webkit-scrollbar-thumb { background: #284636; border-radius: 3px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #263150; border-radius: 3px; }
 
 /* iOS Safari auto-zooms any input whose computed font-size is < 16px and
    never zooms back out — that's the "stuck zoomed in" bug managers hit
@@ -89,8 +84,8 @@ h1, h2, h3 { font-family: 'Big Shoulders Display', sans-serif; letter-spacing: 0
 .animate-pick-shine { animation: pickShine 1.8s ease-in-out infinite; }
 
 @keyframes pickPulse {
-  0%, 100% { box-shadow: 0 0 60px 0 rgba(227, 168, 61, 0.35), 0 0 120px 0 rgba(126, 195, 234, 0.25); }
-  50%      { box-shadow: 0 0 90px 20px rgba(227, 168, 61, 0.45), 0 0 180px 30px rgba(126, 195, 234, 0.35); }
+  0%, 100% { box-shadow: 0 0 60px 0 rgba(54, 224, 140, 0.30), 0 0 120px 0 rgba(93, 183, 255, 0.22); }
+  50%      { box-shadow: 0 0 90px 20px rgba(54, 224, 140, 0.40), 0 0 180px 30px rgba(93, 183, 255, 0.30); }
 }
 .animate-pick-pulse { animation: pickPulse 1.8s ease-in-out infinite; }
 

@@ -550,7 +550,41 @@ const EMPTY_DRAFT_STATE = {
   picks: [], // [{ pickIndex, round, slot, rosterId, playerId, timestamp, wasAuto }]
   startedAt: null,
   endedAt: null,
+  version: 0, // bumped by the database on every save (see supabase_draft_sync_2027.sql)
 };
+
+// Database row -> app shape for the live draft.
+function rowToDraftState(row) {
+  if (!row) return EMPTY_DRAFT_STATE;
+  return {
+    isActive: !!row.is_active,
+    isTrial: !!row.is_trial,
+    currentPickStartTime: row.current_pick_start_time ? new Date(row.current_pick_start_time).getTime() : null,
+    picks: row.picks || [],
+    startedAt: row.started_at ? new Date(row.started_at).getTime() : null,
+    endedAt: row.ended_at ? new Date(row.ended_at).getTime() : null,
+    version: Number(row.version) || 0,
+  };
+}
+
+function draftStateToRow(d) {
+  return {
+    id: 1,
+    is_active: !!d.isActive,
+    is_trial: !!d.isTrial,
+    current_pick_start_time: d.currentPickStartTime ? new Date(d.currentPickStartTime).toISOString() : null,
+    picks: d.picks || [],
+    started_at: d.startedAt ? new Date(d.startedAt).toISOString() : null,
+    ended_at: d.endedAt ? new Date(d.endedAt).toISOString() : null,
+  };
+}
+
+// ---- Live sync plumbing (module scope: one realtime channel per tab) ----
+let syncChannel = null;
+let hydrateSeq = 0;
+let hydrateTimer = null;
+// null = unknown, true = versioned save function exists, false = fall back to plain upsert
+let casAvailable = null;
 
 // For a real (non-trial) draft, drafted players are added to the picking
 // team's active roster so the rest of the app (Keepers list, LeaguePage,
@@ -643,6 +677,9 @@ const useStore = create((set, get) => ({
   },
 
   hydrateFromSupabase: async () => {
+    // Several reloads can be in flight at once; only the newest may write,
+    // so an older, slower reply can never overwrite newer data.
+    const seq = ++hydrateSeq;
     try {
       const [r, k, sb, tr, md, ds, dq, smd, lt] = await Promise.all([
         supabase.from(TABLES.rankings).select('*'),
@@ -691,18 +728,10 @@ const useStore = create((set, get) => ({
         };
       });
 
-      const draftState = ds?.data
-        ? {
-            isActive: !!ds.data.is_active,
-            isTrial: !!ds.data.is_trial,
-            currentPickStartTime: ds.data.current_pick_start_time
-              ? new Date(ds.data.current_pick_start_time).getTime()
-              : null,
-            picks: ds.data.picks || [],
-            startedAt: ds.data.started_at ? new Date(ds.data.started_at).getTime() : null,
-            endedAt: ds.data.ended_at ? new Date(ds.data.ended_at).getTime() : null,
-          }
-        : EMPTY_DRAFT_STATE;
+      if (seq !== hydrateSeq) return; // a newer reload already started
+      const fetchedDraft = rowToDraftState(ds?.data);
+      // Never step the live draft backwards: keep ours if it's newer.
+      const draftState = fetchedDraft.version < (get().draftState.version || 0) ? get().draftState : fetchedDraft;
 
       const draftQueues = {};
       (dq?.data || []).forEach(row => {
@@ -749,20 +778,81 @@ const useStore = create((set, get) => ({
     }
   },
 
+  // Apply a draft_state row from any source (realtime, broadcast, save
+  // result, poll). Older versions are ignored, so delivery order can't
+  // matter and the same update arriving twice is harmless.
+  _applyDraftRow: (row) => {
+    if (!row) return;
+    const incoming = rowToDraftState(row);
+    const current = get().draftState;
+    if (incoming.version < (current.version || 0)) return;
+    if (incoming.version === current.version && (incoming.picks || []).length === (current.picks || []).length
+      && incoming.isActive === current.isActive && incoming.currentPickStartTime === current.currentPickStartTime) return;
+    set({ draftState: incoming });
+    get().rebuildAssets();
+  },
+
+  // Re-read just the draft row (one small request) and apply it if newer.
+  refreshDraftState: async () => {
+    const { data } = await supabase.from(TABLES.draftState).select('*').eq('id', 1).maybeSingle();
+    if (data) get()._applyDraftRow(data);
+  },
+
+  // Coalesce bursts of changes (e.g. someone dragging their queue) into one reload.
+  scheduleHydrate: (delay = 250) => {
+    clearTimeout(hydrateTimer);
+    hydrateTimer = setTimeout(() => get().hydrateFromSupabase(), delay);
+  },
+
   subscribeToSupabase: () => {
+    const reload = () => get().scheduleHydrate();
     const channel = supabase
-      .channel('fantasy-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.rankings }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.keepers }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.slotsBurned }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.trades }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.mockDrafts }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.savedMockDrafts }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftState }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftQueues }, () => get().hydrateFromSupabase())
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.lottery }, () => get().hydrateFromSupabase())
-      .subscribe();
-    return () => supabase.removeChannel(channel);
+      .channel('fantasy-realtime', { config: { broadcast: { self: false } } })
+      // Live draft: use the row in the message directly, no extra round trip.
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftState }, (payload) => {
+        if (payload.new && payload.new.id === 1) get()._applyDraftRow(payload.new);
+        else get().refreshDraftState();
+      })
+      // Fastest path: the saving screen pushes the new row to everyone.
+      .on('broadcast', { event: 'draft_state' }, ({ payload }) => get()._applyDraftRow(payload))
+      .on('broadcast', { event: 'lottery' }, () => reload())
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.rankings }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.keepers }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.slotsBurned }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.trades }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.mockDrafts }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.savedMockDrafts }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftQueues }, reload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.lottery }, () => get().scheduleHydrate(60))
+      .subscribe((status) => {
+        // Joined or re-joined after a dropped connection: catch up on
+        // anything we missed while disconnected.
+        if (status === 'SUBSCRIBED') get().scheduleHydrate(0);
+      });
+    syncChannel = channel;
+
+    // Phones sleep and drop sockets. When the app comes back to the
+    // foreground or the network returns, reload immediately.
+    const onWake = () => { if (document.visibilityState === 'visible') get().scheduleHydrate(0); };
+    const onOnline = () => get().scheduleHydrate(0);
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('focus', onWake);
+
+    // Safety net while the draft is live: re-check the draft row every 10s.
+    const poll = setInterval(() => {
+      if (get().draftState.isActive && document.visibilityState === 'visible') get().refreshDraftState();
+    }, 10000);
+
+    return () => {
+      clearInterval(poll);
+      clearTimeout(hydrateTimer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onWake);
+      syncChannel = null;
+      supabase.removeChannel(channel);
+    };
   },
 
   setCurrentUser: (rosterId, isCommissioner = false) => {
@@ -1254,26 +1344,51 @@ const useStore = create((set, get) => ({
 
   // ---------- DRAFT ----------
 
-  _persistDraftState: async (patch) => {
-    const next = { ...get().draftState, ...patch };
+  // Save the live draft. Uses a compare-and-set in the database so two
+  // screens saving at once can't erase each other's work. Returns
+  // { success } or { conflict: true } when someone else saved first (the
+  // latest state has already been loaded when that happens).
+  _persistDraftState: async (patch, { retry = true } = {}) => {
+    const base = get().draftState;
+    const next = { ...base, ...patch };
+    // Show it right away; the database result below confirms or corrects it.
     set({ draftState: next });
-    // Picks / isTrial affect derived team rosters — refresh so drafted
-    // players appear on (or rewind off of) their team's active roster.
     get().rebuildAssets();
-    const dbRow = {
-      id: 1,
-      is_active: next.isActive,
-      is_trial: next.isTrial,
-      current_pick_start_time: next.currentPickStartTime
-        ? new Date(next.currentPickStartTime).toISOString()
-        : null,
-      picks: next.picks || [],
-      started_at: next.startedAt ? new Date(next.startedAt).toISOString() : null,
-      ended_at: next.endedAt ? new Date(next.endedAt).toISOString() : null,
-      updated_at: new Date().toISOString(),
-    };
-    const { error } = await supabase.from(TABLES.draftState).upsert(dbRow);
+    const row = draftStateToRow(next);
+
+    if (casAvailable !== false) {
+      const { data, error } = await supabase.rpc('draft_state_cas_2027', {
+        expected_version: base.version || 0,
+        next: row,
+      });
+      if (!error) {
+        casAvailable = true;
+        const saved = Array.isArray(data) ? data[0] : data;
+        if (saved) {
+          get()._applyDraftRow(saved);
+          syncChannel?.send({ type: 'broadcast', event: 'draft_state', payload: saved });
+          return { success: true };
+        }
+        // Someone else saved first. Load theirs; re-apply simple patches once.
+        set({ draftState: base });
+        await get().refreshDraftState();
+        if (retry && !('picks' in patch)) return get()._persistDraftState(patch, { retry: false });
+        return { success: false, conflict: true };
+      }
+      // Migration not run yet: fall back to the old plain save.
+      if (error.code === 'PGRST202' || /draft_state_cas_2027|function/i.test(error.message || '')) {
+        casAvailable = false;
+      } else {
+        console.error('draft_state save failed:', error);
+        await get().refreshDraftState();
+        return { success: false, error };
+      }
+    }
+
+    const { error } = await supabase.from(TABLES.draftState).upsert({ ...row, updated_at: new Date().toISOString() });
     if (error) console.error('draft_state upsert failed:', error);
+    else syncChannel?.send({ type: 'broadcast', event: 'draft_state', payload: { ...row, version: next.version || 0 } });
+    return { success: !error, error };
   },
 
   // Commissioner toggles. `isActive` arms the draft and exposes the manager
@@ -1308,7 +1423,7 @@ const useStore = create((set, get) => ({
     return projection.find(s => s.status === 'pending') || null;
   },
 
-  makeDraftPick: async ({ rosterId, playerId, wasAuto = false }) => {
+  makeDraftPick: async ({ rosterId, playerId, wasAuto = false, expectedPickIndex = null, _retried = false }) => {
     const { draftOrder, draftState, playerDB, keepers, teams, bonusPlayers } = get();
     // Resolve the on-the-clock slot through the projection so any team that
     // hit the 17-roster cap before this slot gets auto-skipped, exactly as
@@ -1318,6 +1433,11 @@ const useStore = create((set, get) => ({
     );
     const next = projection.find(s => s.status === 'pending');
     if (!next) return { success: false, errors: ['Draft is over'] };
+    // Pinned to a specific pick: if that pick has already been made (by
+    // another screen), don't roll this choice over onto the next pick.
+    if (expectedPickIndex != null && next.pickIndex !== expectedPickIndex) {
+      return { success: false, errors: ['That pick was already made on another screen.'] };
+    }
     if (next.currentRosterId !== rosterId) {
       return { success: false, errors: ['It is not your turn to pick'] };
     }
@@ -1351,12 +1471,22 @@ const useStore = create((set, get) => ({
       draftOrder, nextPicks, keepers, teams, bonusPlayers
     );
     const isDone = !nextProjection.some(s => s.status === 'pending');
-    await get()._persistDraftState({
+    const saved = await get()._persistDraftState({
       picks: nextPicks,
       currentPickStartTime: isDone ? null : Date.now(),
       endedAt: isDone ? Date.now() : null,
       isActive: isDone ? false : true,
     });
+    if (saved?.conflict) {
+      // Another screen saved a moment before us and the latest draft is now
+      // loaded. Try once more: this re-checks whose turn it is and whether
+      // the player is still available, so nothing is ever double-picked.
+      if (!_retried) return get().makeDraftPick({ rosterId, playerId, wasAuto, expectedPickIndex: expectedPickIndex ?? next.pickIndex, _retried: true });
+      return { success: false, errors: ['The draft just changed on another screen. Check the board and try again.'] };
+    }
+    if (saved && saved.success === false) {
+      return { success: false, errors: ['Couldn’t save the pick. Check your connection and try again.'] };
+    }
     return { success: true, pick: pickEntry, isDone };
   },
 
@@ -1395,6 +1525,7 @@ const useStore = create((set, get) => ({
       const p = playerDB?.[pid];
       if (!p || !p.position || p.status === 'Retired') continue;
       return get().makeDraftPick({
+        expectedPickIndex: slot.pickIndex,
         rosterId: slot.currentRosterId,
         playerId: pid,
         wasAuto: true,
@@ -1415,6 +1546,7 @@ const useStore = create((set, get) => ({
     const best = candidates[0];
     if (!best) return { success: false, errors: ['No available players found'] };
     return get().makeDraftPick({
+        expectedPickIndex: slot.pickIndex,
       rosterId: slot.currentRosterId,
       playerId: best[0],
       wasAuto: true,
@@ -1471,6 +1603,7 @@ const useStore = create((set, get) => ({
       updated_at: new Date().toISOString(),
     });
     if (error) console.error('lottery upsert failed:', error);
+    else syncChannel?.send({ type: 'broadcast', event: 'lottery', payload: {} });
     return { success: !error, error };
   },
 

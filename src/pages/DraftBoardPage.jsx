@@ -29,18 +29,18 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
   );
 
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-gradient-to-b from-turf-800 to-turf-850 overflow-hidden">
-      <div className="divide-y divide-white/[0.05]">
+    <div className="rounded-2xl border border-line bg-ink-800 overflow-hidden">
+      <div className="divide-y divide-line">
         {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(round => (
           <div key={round} className="px-5 py-4">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-9 h-9 rounded-lg bg-[#183026] border border-[#284636] flex items-center justify-center">
-                <span className="text-base font-black text-white">{round}</span>
+              <div className="w-9 h-9 rounded-lg bg-ink-700 border border-line flex items-center justify-center">
+                <span className="text-base font-black text-chalk">{round}</span>
               </div>
-              <div className="text-xs font-semibold uppercase tracking-widest text-[#a3b8ab]">
+              <div className="text-xs font-semibold text-muted">
                 Round {round}
               </div>
-              <span className="text-[10px] text-[#6f8a7b] ml-auto">
+              <span className="text-[10px] text-dim ml-auto">
                 {picksByRound[round].length} picks
               </span>
             </div>
@@ -50,8 +50,8 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
                   key={i}
                   className={`rounded-lg px-2 py-2 text-center border ${
                     p.wasTraded
-                      ? 'border-[#ff7a45]/40 bg-[#ff7a45]/10'
-                      : 'border-[#e3a83d]/20 bg-[#e3a83d]/5'
+                      ? 'border-signal/40 bg-signal/10'
+                      : 'border-cash/20 bg-cash/5'
                   }`}
                   title={
                     p.wasTraded
@@ -73,11 +73,11 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
                       [→ {getTeamShort(p.currentOwner)}]
                     </div>
                   )}
-                  <div className="text-[9px] text-[#a3b8ab] mt-0.5">R{round}</div>
+                  <div className="text-[9px] text-muted mt-0.5">R{round}</div>
                 </div>
               ))}
               {picksByRound[round].length === 0 && (
-                <div className="col-span-full text-xs text-[#6f8a7b] italic">No picks</div>
+                <div className="col-span-full text-xs text-dim italic">No picks</div>
               )}
             </div>
           </div>
@@ -132,7 +132,7 @@ export default function DraftBoardPage() {
   const madeCount = Object.keys(made).length;
 
   return (
-    <Page title="Draft board" subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made · ` : ''}Traded picks are orange.` : 'Waiting on draft slots.'}>
+    <Page title="Draft board" subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made · ` : ''}Traded picks show where they came from.` : 'Waiting on draft slots.'}>
       <Segmented className="max-w-xs" value={selectedYear} onChange={setSelectedYear} options={YEARS.map(y => ({ value: y, label: String(y) }))} />
 
       {!anyAssigned && isCurrentYear ? (
@@ -143,13 +143,13 @@ export default function DraftBoardPage() {
           <div className="md:hidden">
             <div className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 no-scrollbar">
               {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(r => (
-                <button key={r} onClick={() => setRound(r)} className={cx('h-9 min-w-[2.75rem] shrink-0 rounded-full px-3 text-sm font-bold', round === r ? 'bg-chalk text-turf-900' : 'bg-white/[0.06] text-muted')}>
+                <button key={r} onClick={() => setRound(r)} className={cx('h-9 min-w-[2.75rem] shrink-0 rounded-full px-3 text-sm font-bold', round === r ? 'bg-chalk text-ink-900' : 'bg-ink-700 text-muted')}>
                   R{r}
                 </button>
               ))}
             </div>
             <Card className="overflow-hidden">
-              <div className="divide-y divide-white/[0.05]">
+              <div className="divide-y divide-line">
                 {Array.from({ length: 12 }, (_, i) => i + 1).map(rank => {
                   const slot = pickMatrix[round][rank];
                   const m = made[`${round}_${rank}`];
@@ -158,7 +158,7 @@ export default function DraftBoardPage() {
                   const mine = owner === me;
                   const place = places[owner];
                   return (
-                    <div key={rank} className={cx('flex min-h-[60px] items-center gap-3 px-4 py-2', mine && 'bg-gold/[0.07]', place && PLACE_CELL[place])}>
+                    <div key={rank} className={cx('flex min-h-[60px] items-center gap-3 px-4 py-2', mine && 'bg-cash/[0.07]', place && PLACE_CELL[place])}>
                       <span className="w-11 shrink-0 font-display text-lg font-extrabold text-dim">{round}.{String(rank).padStart(2, '0')}</span>
                       {m ? (
                         <>
@@ -172,8 +172,8 @@ export default function DraftBoardPage() {
                         <>
                           <TeamAvatar team={teamById(slot.currentOwner)} size={34} />
                           <div className="min-w-0 flex-1">
-                            <div className={cx('truncate text-[15px] font-semibold', mine ? 'text-gold' : 'text-chalk')}>{getTeamName(slot.currentOwner)}</div>
-                            {traded && <div className="truncate text-xs font-semibold text-flag">via {getTeamName(slot.originalOwner)}</div>}
+                            <div className={cx('truncate text-[15px] font-semibold', mine ? 'text-cash' : 'text-chalk')}>{getTeamName(slot.currentOwner)}</div>
+                            {traded && <div className="truncate text-xs font-semibold text-signal">via {getTeamName(slot.originalOwner)}</div>}
                           </div>
                         </>
                       ) : (
@@ -191,8 +191,8 @@ export default function DraftBoardPage() {
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
-                  <tr className="border-b border-white/[0.06] bg-black/20">
-                    <th className="sticky left-0 w-12 border-r border-white/[0.06] bg-turf-900 px-3 py-2 text-left text-[11px] font-semibold text-muted">Rd</th>
+                  <tr className="border-b border-line bg-ink-850">
+                    <th className="sticky left-0 w-12 border-r border-line bg-ink-900 px-3 py-2 text-left text-[11px] font-semibold text-muted">Rd</th>
                     {Array.from({ length: 12 }, (_, i) => i + 1).map(pos => (
                       <th key={pos} className="min-w-[112px] px-2 py-2 text-center text-[11px] font-semibold text-muted">
                         <div>Pick {pos}</div>
@@ -201,10 +201,10 @@ export default function DraftBoardPage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.05]">
+                <tbody className="divide-y divide-line">
                   {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(r => (
                     <tr key={r}>
-                      <td className="sticky left-0 border-r border-white/[0.06] bg-turf-850 px-3 py-2.5 text-center font-display text-base font-bold text-chalk">{r}</td>
+                      <td className="sticky left-0 border-r border-line bg-ink-850 px-3 py-2.5 text-center font-display text-base font-bold text-chalk">{r}</td>
                       {Array.from({ length: 12 }, (_, i) => i + 1).map(rank => {
                         const slot = pickMatrix[r][rank];
                         const m = made[`${r}_${rank}`];
@@ -214,7 +214,7 @@ export default function DraftBoardPage() {
                         return (
                           <td key={rank} className="px-1 py-1.5">
                             <div
-                              className={cx('rounded-lg border px-1.5 py-1.5 text-center', m ? 'border-white/10 bg-white/[0.05]' : traded ? 'border-flag/40 bg-flag/10' : 'border-gold/20 bg-gold/[0.05]', (m ? m.rosterId : slot?.currentOwner) === me && 'ring-1 ring-gold/60', place && cx('relative', PLACE_CELL[place]))}
+                              className={cx('rounded-lg border px-1.5 py-1.5 text-center', m ? 'border-line bg-ink-700' : traded ? 'border-signal/40 bg-signal/10' : 'border-cash/20 bg-cash/[0.05]', (m ? m.rosterId : slot?.currentOwner) === me && 'ring-1 ring-cash/60', place && cx('relative', PLACE_CELL[place]))}
                               title={traded ? `Originally ${getTeamName(slot.originalOwner)}, now ${getTeamName(slot.currentOwner)}` : getTeamName(slot?.currentOwner)}
                             >
                               {place && <Medal place={place} size={14} className="absolute -right-1 -top-1" />}
@@ -251,7 +251,7 @@ export default function DraftBoardPage() {
       {/* Picks by team */}
       <Card>
         <div className="px-4 pb-2 pt-4 font-display text-xl font-bold text-chalk">{selectedYear} picks by team</div>
-        <div className="divide-y divide-white/[0.05]">
+        <div className="divide-y divide-line">
           {teams.map(team => {
             const picks = (teamAssets[team.rosterId]?.picks || [])
               .filter(p => p.year === selectedYear)
@@ -267,7 +267,7 @@ export default function DraftBoardPage() {
                   {picks.length === 0 ? <span className="text-xs text-dim">No picks</span> : picks.map(pick => {
                     const traded = pick.originalRosterId !== team.rosterId;
                     return (
-                      <span key={pick.id} className={cx('rounded-md border px-2 py-0.5 text-[11px] font-semibold', traded ? 'border-flag/25 bg-flag/10 text-flag' : 'border-sky/20 bg-sky/10 text-sky')} title={traded ? `Originally ${getTeamName(pick.originalRosterId)}'s pick` : 'Own pick'}>
+                      <span key={pick.id} className={cx('rounded-md border px-2 py-0.5 text-[11px] font-semibold', traded ? 'border-signal/25 bg-signal/10 text-signal' : 'border-sky/20 bg-sky/10 text-sky')} title={traded ? `Originally ${getTeamName(pick.originalRosterId)}'s pick` : 'Own pick'}>
                         {pick.position ? `${pick.round}.${String(pick.position).padStart(2, '0')}` : `R${pick.round}`}{traded ? ` · ${getTeamShort(pick.originalRosterId).split(' ')[0]}` : ''}
                       </span>
                     );

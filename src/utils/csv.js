@@ -36,7 +36,7 @@ export function buildDraftRecapCsv({ teams, draftState, draftOrder }) {
   // Determine max round actually drafted
   const maxRound = picks.reduce((m, p) => Math.max(m, p.round || 0), 0)
     || (draftOrder[draftOrder.length - 1]?.round || 0);
-  const header = ['Team', 'Manager', 'Draft Slot', 'Total Picks'];
+  const header = ['Team', 'Manager', 'Draft slot', 'Total picks'];
   for (let r = 1; r <= maxRound; r++) header.push(`R${r}`);
 
   // "Draft Slot" for a team = the commissioner-assigned slot of their

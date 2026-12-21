@@ -11,7 +11,7 @@ import DraftRoomPage from '../pages/DraftRoomPage';
 import DraftPickPage from '../pages/DraftPickPage';
 import DraftQueuePage from '../pages/DraftQueuePage';
 import LotteryPage from '../pages/LotteryPage';
-import { Sheet, Toaster, TeamAvatar, cx } from './ui';
+import { Sheet, Toaster, ConfirmHost, TeamAvatar, cx } from './ui';
 
 // ---- Icons (inline so they inherit currentColor) ----
 const I = {
@@ -32,6 +32,15 @@ function Icon({ name, className }) {
     <svg viewBox="0 0 24 24" className={cx('h-6 w-6', className)} fill={filled ? 'currentColor' : 'none'} stroke={filled ? 'none' : 'currentColor'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {I[name]}
     </svg>
+  );
+}
+
+// League monogram: "$" in a slanted money-green tile.
+function LeagueMark({ small }) {
+  return (
+    <span className={cx('flex shrink-0 -skew-x-6 items-center justify-center rounded-[10px] bg-cash font-display font-black italic text-ink-950', small ? 'h-8 w-8 text-[18px]' : 'h-10 w-10 text-[22px]')} aria-hidden>
+      <span className="skew-x-6">$</span>
+    </span>
   );
 }
 
@@ -61,7 +70,7 @@ function DraftHub({ page, setPage, draftLive, isMyTurn }) {
     { id: 'queue', label: 'Queue' },
   ];
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="-mx-4 overflow-x-auto px-4 no-scrollbar md:mx-0 md:px-0">
         <div className="flex w-max gap-1.5">
           {tabs.map(t => (
@@ -69,11 +78,11 @@ function DraftHub({ page, setPage, draftLive, isMyTurn }) {
               key={t.id}
               onClick={() => setPage(t.id)}
               className={cx(
-                'h-9 rounded-full px-4 text-sm font-bold transition-colors',
-                page === t.id ? 'bg-chalk text-turf-900' : 'bg-white/[0.06] text-muted hover:text-chalk'
+                'press h-9 rounded-full px-4 text-[13px] font-bold',
+                page === t.id ? 'bg-chalk text-ink-950' : 'bg-ink-700 text-muted hover:text-chalk'
               )}
             >
-              {t.id === 'draftpick' && <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-red-500 align-middle" />}
+              {t.id === 'draftpick' && <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-signal align-middle" />}
               {t.label}
             </button>
           ))}
@@ -120,8 +129,8 @@ export default function Layout() {
 
   const badgeFor = (id) => (id === 'trades' ? (isCommissioner ? pendingAll : pendingForMe) : 0);
   const dotFor = (id) => {
-    if ((id === 'draft' || id === 'draftroom') && draftLive) return isMyTurn ? 'gold' : 'red';
-    if (id === 'lottery' && lotteryLive) return 'red';
+    if ((id === 'draft' || id === 'draftroom') && draftLive) return isMyTurn ? 'cash' : 'signal';
+    if (id === 'lottery' && lotteryLive) return 'signal';
     return null;
   };
 
@@ -148,24 +157,25 @@ export default function Layout() {
 
   const moreActive = overflow.some(n => n.id === active);
 
+  // Broadcast-style "live" bug in the top bar while something is happening.
+  const liveBug = draftLive
+    ? { label: isMyTurn ? 'You’re on the clock' : 'Live draft', to: isCommissioner ? 'draftroom' : 'draft', mine: isMyTurn }
+    : lotteryLive ? { label: 'Lottery live', to: 'lottery' } : null;
+
+  const Dot = ({ tone, className }) => (
+    <span className={cx('h-2 w-2 animate-pulse rounded-full', tone === 'cash' ? 'bg-cash' : 'bg-signal', className)} />
+  );
+
   return (
-    <div className="min-h-screen md:flex">
+    <div className="min-h-[100dvh] md:flex">
       {/* ---------- Desktop sidebar ---------- */}
-      <aside className="hidden border-r border-white/[0.06] bg-turf-900/80 yard-hashes md:block md:w-64 md:shrink-0">
+      <aside className="hidden border-r border-line bg-ink-950 md:block md:w-64 md:shrink-0">
         <div className="sticky top-0 flex h-screen flex-col">
-          <div className="px-5 pb-5 pt-6">
-            <div className="font-display text-[2.1rem] font-extrabold leading-[0.85] text-gold">{LEAGUE_NAME}</div>
-            <div className="mt-2 text-sm text-muted"><span className="font-display text-xl font-bold text-chalk">{SEASON}</span> offseason</div>
-          </div>
-          <div className="mx-3 mb-3 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-            {isCommissioner ? (
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gold/15 text-gold"><Icon name="crown" className="h-5 w-5" /></div>
-            ) : (
-              <TeamAvatar team={myTeam} size={36} />
-            )}
+          <div className="flex items-center gap-3 px-5 pb-6 pt-6">
+            <LeagueMark />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-chalk">{isCommissioner ? 'Commissioner' : myTeam?.teamName}</div>
-              {!isCommissioner && <div className="truncate text-xs text-dim">{myTeam?.displayName}</div>}
+              <div className="font-display text-[15px] font-extrabold leading-tight text-chalk">{LEAGUE_NAME}</div>
+              <div className="text-xs text-dim">{SEASON} offseason</div>
             </div>
           </div>
           <nav className="flex-1 space-y-0.5 overflow-y-auto px-3" aria-label="Main">
@@ -179,52 +189,76 @@ export default function Layout() {
                   onClick={() => go(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cx(
-                    'flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-semibold transition-colors',
-                    isActive ? 'bg-gold/[0.12] text-gold' : 'text-muted hover:bg-white/[0.04] hover:text-chalk'
+                    'relative flex h-11 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-semibold transition-colors',
+                    isActive ? 'bg-ink-800 text-chalk' : 'text-muted hover:bg-ink-850 hover:text-chalk'
                   )}
                 >
-                  <Icon name={item.icon} className="h-5 w-5" />
+                  {isActive && <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-cash" />}
+                  <Icon name={item.icon} className={cx('h-5 w-5', isActive && 'text-cash')} />
                   <span className="flex-1 text-left">{item.id === 'draft' && isMyTurn ? 'Your pick' : item.label}</span>
-                  {dot && <span className={cx('h-2.5 w-2.5 animate-pulse rounded-full', dot === 'gold' ? 'bg-gold' : 'bg-red-500')} />}
-                  {badge > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-gold px-1 text-[11px] font-bold text-turf-900">{badge}</span>}
+                  {dot && <Dot tone={dot} />}
+                  {badge > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-cash px-1 text-[11px] font-bold text-ink-950">{badge}</span>}
                 </button>
               );
             })}
           </nav>
-          <div className="p-3">
-            <button onClick={logout} className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-dim hover:bg-white/[0.04] hover:text-chalk">
-              <Icon name="exit" className="h-5 w-5" /> Switch team
-            </button>
+          <div className="border-t border-line p-3">
+            <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+              {isCommissioner ? (
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-cash/15 text-cash"><Icon name="crown" className="h-5 w-5" /></div>
+              ) : (
+                <TeamAvatar team={myTeam} size={36} />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-chalk">{isCommissioner ? 'Commissioner' : myTeam?.teamName}</div>
+                <button onClick={logout} className="text-xs font-medium text-dim hover:text-chalk">Switch team</button>
+              </div>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* ---------- Mobile top bar ---------- */}
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-turf-900/85 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-md md:hidden">
-        <div className="min-w-0">
-          <div className="font-display text-lg font-extrabold leading-none text-gold">{LEAGUE_NAME}</div>
-          <div className="text-[11px] font-semibold text-dim">{SEASON} offseason</div>
-        </div>
-        <button onClick={() => setMoreOpen(true)} className="flex items-center gap-2 rounded-full bg-white/[0.05] py-1 pl-1 pr-3" aria-label="Account and more">
-          {isCommissioner ? (
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold/15 text-gold"><Icon name="crown" className="h-4 w-4" /></span>
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 bg-ink-900/80 px-4 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] backdrop-blur-xl md:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <LeagueMark small />
+          {liveBug ? (
+            <button
+              onClick={() => go(liveBug.to)}
+              className={cx('press flex h-8 items-center gap-2 rounded-full pl-2.5 pr-3 text-[12px] font-bold', liveBug.mine ? 'bg-cash text-ink-950' : 'bg-signal text-chalk')}
+            >
+              <span className={cx('h-2 w-2 animate-pulse rounded-full', liveBug.mine ? 'bg-ink-950' : 'bg-white')} />
+              {liveBug.label}
+            </button>
           ) : (
-            <TeamAvatar team={myTeam} size={32} />
+            <div className="min-w-0">
+              <div className="truncate text-[14px] font-bold leading-tight text-chalk">{LEAGUE_NAME}</div>
+              <div className="text-[11px] font-medium text-dim">{SEASON} offseason</div>
+            </div>
           )}
-          <span className="max-w-[8rem] truncate text-xs font-semibold text-chalk">{isCommissioner ? 'Commish' : myTeam?.displayName}</span>
+        </div>
+        <button onClick={() => setMoreOpen(true)} className="press shrink-0 rounded-full" aria-label="Account and more">
+          {isCommissioner ? (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-cash/15 text-cash"><Icon name="crown" className="h-[18px] w-[18px]" /></span>
+          ) : (
+            <TeamAvatar team={myTeam} size={36} />
+          )}
         </button>
       </header>
 
       {/* ---------- Page ---------- */}
       <main className="min-w-0 flex-1">
-        <div className="mx-auto max-w-5xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-12 md:pt-8">
+        <div className="mx-auto max-w-5xl px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-3 md:px-8 md:pb-12 md:pt-8">
           {renderPage()}
         </div>
       </main>
 
-      {/* ---------- Mobile bottom tabs ---------- */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-turf-900/95 pb-[max(env(safe-area-inset-bottom),0.375rem)] backdrop-blur-md md:hidden" aria-label="Main">
-        <div className="mx-auto grid max-w-md grid-cols-5">
+      {/* ---------- Mobile floating tab bar ---------- */}
+      <nav
+        className="fixed inset-x-3 bottom-[max(env(safe-area-inset-bottom),0.75rem)] z-40 rounded-[26px] border border-line bg-ink-800/85 shadow-float backdrop-blur-xl md:hidden"
+        aria-label="Main"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-5 px-1.5">
           {[...primary, { id: '__more', label: 'More', icon: 'more' }].map(item => {
             const isMore = item.id === '__more';
             const isActive = isMore ? moreActive || moreOpen : active === item.id;
@@ -235,13 +269,12 @@ export default function Layout() {
                 key={item.id}
                 onClick={() => (isMore ? setMoreOpen(true) : go(item.id))}
                 aria-current={isActive && !isMore ? 'page' : undefined}
-                className={cx('relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold', isActive ? 'text-gold' : 'text-dim')}
+                className={cx('press relative flex h-[62px] flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold', isActive ? 'text-chalk' : 'text-dim')}
               >
-                {isActive && <span className="absolute top-0 h-[3px] w-8 rounded-b-full bg-gold" />}
-                <span className="relative">
-                  <Icon name={item.icon} />
-                  {badge > 0 && <span className="absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-turf-900">{badge}</span>}
-                  {!badge && dot && <span className={cx('absolute -right-1 -top-0.5 h-2.5 w-2.5 animate-pulse rounded-full ring-2 ring-turf-900', dot === 'gold' ? 'bg-gold' : 'bg-red-500')} />}
+                <span className={cx('relative flex h-8 w-14 items-center justify-center rounded-full transition-colors', isActive && 'bg-cash/15 text-cash')}>
+                  <Icon name={item.icon} className="h-[22px] w-[22px]" />
+                  {badge > 0 && <span className="absolute -top-1 right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cash px-1 text-[10px] font-bold text-ink-950 ring-2 ring-ink-800">{badge}</span>}
+                  {!badge && dot && <Dot tone={dot} className="absolute right-3 top-0.5 ring-2 ring-ink-800" />}
                 </span>
                 {item.id === 'draft' && isMyTurn ? 'Your pick' : item.label}
               </button>
@@ -251,34 +284,38 @@ export default function Layout() {
       </nav>
 
       <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title="More">
-        <div className="px-3 pb-4">
-          <div className="mb-2 flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-3">
+        <div className="space-y-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-3 rounded-2xl bg-ink-700 px-3.5 py-3">
             {isCommissioner ? (
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gold/15 text-gold"><Icon name="crown" /></span>
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cash/15 text-cash"><Icon name="crown" /></span>
             ) : (
               <TeamAvatar team={myTeam} size={44} />
             )}
             <div className="min-w-0">
               <div className="truncate font-semibold text-chalk">{isCommissioner ? 'Commissioner' : myTeam?.teamName}</div>
-              <div className="truncate text-xs text-dim">{isCommissioner ? LEAGUE_NAME : myTeam?.displayName}</div>
+              <div className="truncate text-xs text-muted">{isCommissioner ? LEAGUE_NAME : myTeam?.displayName}</div>
             </div>
           </div>
-          {overflow.map(item => (
-            <button key={item.id} onClick={() => go(item.id)} className={cx('flex h-14 w-full items-center gap-4 rounded-xl px-3 text-base font-semibold', active === item.id ? 'text-gold' : 'text-chalk hover:bg-white/[0.04]')}>
-              <Icon name={item.icon} className="h-6 w-6 text-muted" />
-              <span className="flex-1 text-left">{item.label}</span>
-              {dotFor(item.id) && <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">Live</span>}
-              {badgeFor(item.id) > 0 && <span className="rounded-full bg-gold px-2 py-0.5 text-[11px] font-bold text-turf-900">{badgeFor(item.id)}</span>}
-            </button>
-          ))}
-          <button onClick={() => { setMoreOpen(false); logout(); }} className="flex h-14 w-full items-center gap-4 rounded-xl px-3 text-base font-semibold text-muted hover:bg-white/[0.04]">
-            <Icon name="exit" className="h-6 w-6" />
+          <div className="overflow-hidden rounded-2xl bg-ink-700">
+            {overflow.map((item, i) => (
+              <button key={item.id} onClick={() => go(item.id)} className={cx('flex h-14 w-full items-center gap-3.5 px-4 text-[15px] font-semibold active:bg-ink-600', i > 0 && 'border-t border-line', active === item.id ? 'text-cash' : 'text-chalk')}>
+                <Icon name={item.icon} className="h-[22px] w-[22px] text-muted" />
+                <span className="flex-1 text-left">{item.label}</span>
+                {dotFor(item.id) && <span className="rounded-full bg-signal px-2 py-0.5 text-[11px] font-bold text-chalk">Live</span>}
+                {badgeFor(item.id) > 0 && <span className="rounded-full bg-cash px-2 py-0.5 text-[11px] font-bold text-ink-950">{badgeFor(item.id)}</span>}
+                <svg viewBox="0 0 20 20" className="h-4 w-4 text-dim" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m8 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+            ))}
+          </div>
+          <button onClick={() => { setMoreOpen(false); logout(); }} className="flex h-14 w-full items-center gap-3.5 rounded-2xl bg-ink-700 px-4 text-[15px] font-semibold text-signal-light active:bg-ink-600">
+            <Icon name="exit" className="h-[22px] w-[22px]" />
             Switch team
           </button>
         </div>
       </Sheet>
 
       <Toaster />
+      <ConfirmHost />
     </div>
   );
 }

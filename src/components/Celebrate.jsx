@@ -12,7 +12,7 @@ export function Fireworks({ className, intensity = 1 }) {
     if (!canvas) return;
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = canvas.getContext('2d');
-    const colors = ['#ffd36b', '#fff1b8', '#e3a83d', '#7ec3ea', '#ff7a45', '#f3f0e4'];
+    const colors = ['#ffd36b', '#fff1b8', '#36e08c', '#5db7ff', '#ff5b3a', '#f3f5f9'];
     let w = 0; let h = 0; let raf = 0; let last = performance.now(); let nextBurst = 0;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const particles = [];
@@ -95,11 +95,11 @@ export function Podium({ compact = false }) {
     { place: 3, h: compact ? 'h-10' : 'h-14' },
   ];
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#ffd36b]/25 bg-gradient-to-b from-[#2a2410] via-turf-850 to-turf-900 shadow-card">
+    <div className="relative overflow-hidden rounded-panel border border-medal/25 bg-ink-800">
       <Fireworks />
       <div className="relative px-4 pt-4">
         <div className="text-center">
-          <div className="font-display text-2xl font-extrabold leading-none champ-text">{PODIUM_SEASON} final standings</div>
+          <div className="font-display display-slant text-[22px] font-black leading-none champ-text">{PODIUM_SEASON} final standings</div>
         </div>
         <div className="mt-4 grid grid-cols-3 items-end gap-2">
           {steps.map(({ place, h }) => {
@@ -111,7 +111,7 @@ export function Podium({ compact = false }) {
                   <svg viewBox="0 0 24 24" className="mb-1 h-7 w-7 champ-glow" fill="#ffd36b" aria-hidden><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>
                 )}
                 <TeamAvatar team={team} size={big ? (compact ? 56 : 72) : (compact ? 42 : 52)} />
-                <div className={cx('mt-2 w-full truncate text-center font-display font-bold leading-tight', big ? 'text-lg champ-text' : 'text-sm text-chalk')}>
+                <div className={cx('mt-2 line-clamp-2 w-full break-words text-center font-bold leading-tight', big ? 'text-[15px] champ-text' : 'text-[13px] text-chalk')}>
                   {team?.teamName}
                 </div>
                 <div className="w-full truncate text-center text-[11px] text-muted">{team?.displayName}</div>

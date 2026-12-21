@@ -12,16 +12,16 @@ export function cx(...parts) {
 
 export function Page({ title, subtitle, actions, children }) {
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="space-y-4 md:space-y-6">
       {(title || actions) && (
-        <header className="flex items-end justify-between gap-3">
+        <header className="flex items-end justify-between gap-3 pb-1">
           <div className="min-w-0">
             {title && (
-              <h1 className="font-display font-extrabold text-[2rem] md:text-4xl leading-[0.95] text-chalk">
+              <h1 className="font-display display-slant text-[2.1rem] font-black leading-[0.95] tracking-tight text-chalk md:text-[2.75rem]">
                 {title}
               </h1>
             )}
-            {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
+            {subtitle && <p className="mt-2 max-w-prose text-[14px] leading-snug text-muted">{subtitle}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
         </header>
@@ -31,15 +31,10 @@ export function Page({ title, subtitle, actions, children }) {
   );
 }
 
+// Flat solid panel. Hierarchy comes from surface tone, not shadows.
 export function Card({ className, children, as: Tag = 'div', ...rest }) {
   return (
-    <Tag
-      className={cx(
-        'rounded-2xl border border-white/[0.06] bg-gradient-to-b from-turf-800 to-turf-850 shadow-card',
-        className
-      )}
-      {...rest}
-    >
+    <Tag className={cx('rounded-panel border border-line bg-ink-800', className)} {...rest}>
       {children}
     </Tag>
   );
@@ -47,26 +42,26 @@ export function Card({ className, children, as: Tag = 'div', ...rest }) {
 
 export function CardHeader({ title, meta, children }) {
   return (
-    <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
-      <h2 className="font-display text-xl font-bold leading-none text-chalk">{title}</h2>
-      {meta && <div className="text-xs font-semibold text-muted">{meta}</div>}
+    <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-4">
+      <h2 className="font-display text-[17px] font-extrabold leading-none text-chalk">{title}</h2>
+      {meta && <div className="text-xs font-medium text-muted">{meta}</div>}
       {children}
     </div>
   );
 }
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-gold text-turf-900 hover:bg-gold-light active:bg-gold-dark font-bold',
-  secondary: 'bg-white/[0.06] text-chalk hover:bg-white/[0.1] border border-white/[0.08] font-semibold',
-  sky: 'bg-sky/15 text-sky hover:bg-sky/25 border border-sky/30 font-semibold',
-  ghost: 'text-muted hover:text-chalk hover:bg-white/[0.05] font-semibold',
-  danger: 'bg-red-500/12 text-red-300 hover:bg-red-500/20 border border-red-400/25 font-semibold',
-  solidDanger: 'bg-red-500 text-white hover:bg-red-600 font-bold',
+  primary: 'bg-cash text-ink-950 hover:bg-cash-light font-bold disabled:bg-ink-600 disabled:text-muted',
+  secondary: 'bg-ink-700 text-chalk hover:bg-ink-600 font-semibold',
+  sky: 'bg-sky/15 text-sky hover:bg-sky/25 font-semibold',
+  ghost: 'text-muted hover:text-chalk hover:bg-ink-700 font-semibold',
+  danger: 'bg-signal/12 text-signal-light hover:bg-signal/20 font-semibold',
+  solidDanger: 'bg-signal text-chalk hover:bg-signal-light font-bold',
 };
 const BUTTON_SIZES = {
-  sm: 'h-9 px-3 text-sm rounded-lg gap-1.5',
-  md: 'h-11 px-4 text-[15px] rounded-xl gap-2',
-  lg: 'h-14 px-5 text-base rounded-2xl gap-2',
+  sm: 'h-9 px-3.5 text-[13px] rounded-full gap-1.5',
+  md: 'h-11 px-4 text-[15px] rounded-[14px] gap-2',
+  lg: 'h-[52px] px-5 text-[16px] rounded-2xl gap-2',
 };
 
 export function Button({ variant = 'secondary', size = 'md', className, block, children, ...rest }) {
@@ -74,7 +69,8 @@ export function Button({ variant = 'secondary', size = 'md', className, block, c
     <button
       type="button"
       className={cx(
-        'inline-flex items-center justify-center whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+        'press inline-flex items-center justify-center whitespace-nowrap disabled:pointer-events-none',
+        variant === 'primary' ? '' : 'disabled:opacity-40',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         block && 'w-full',
@@ -87,17 +83,20 @@ export function Button({ variant = 'secondary', size = 'md', className, block, c
   );
 }
 
-export function Badge({ tone = 'neutral', className, children }) {
+const TONE_ALIAS = { gold: 'cash', flag: 'signal' };
+const tone = t => TONE_ALIAS[t] || t;
+
+export function Badge({ tone: t = 'neutral', className, children }) {
   const tones = {
-    neutral: 'bg-white/[0.07] text-muted',
-    gold: 'bg-gold/15 text-gold',
+    neutral: 'bg-ink-700 text-muted',
+    cash: 'bg-cash/15 text-cash',
     sky: 'bg-sky/15 text-sky',
-    flag: 'bg-flag/15 text-flag',
-    red: 'bg-red-500/15 text-red-300',
-    live: 'bg-red-500 text-white',
+    signal: 'bg-signal/15 text-signal-light',
+    red: 'bg-signal/15 text-signal-light',
+    live: 'bg-signal text-chalk',
   };
   return (
-    <span className={cx('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', tones[tone], className)}>
+    <span className={cx('inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold', tones[tone(t)], className)}>
       {children}
     </span>
   );
@@ -107,7 +106,7 @@ export function PosChip({ pos, className }) {
   return (
     <span
       className={cx(
-        'inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded-md border px-1.5 text-[11px] font-extrabold tracking-wide',
+        'inline-flex h-6 min-w-[2.25rem] items-center justify-center rounded-[6px] border px-1.5 text-[11px] font-extrabold',
         posPill(pos),
         className
       )}
@@ -124,7 +123,7 @@ export function PlayerAvatar({ playerId, name, size = 40, className }) {
   const style = { width: size, height: size };
   if (!playerId || failed) {
     return (
-      <div style={style} className={cx('flex shrink-0 items-center justify-center rounded-full bg-turf-700 text-xs font-bold text-muted', className)}>
+      <div style={style} className={cx('flex shrink-0 items-center justify-center rounded-full bg-ink-700 text-xs font-bold text-muted', className)}>
         {initials}
       </div>
     );
@@ -136,7 +135,7 @@ export function PlayerAvatar({ playerId, name, size = 40, className }) {
       loading="lazy"
       style={style}
       onError={() => setFailed(true)}
-      className={cx('shrink-0 rounded-full bg-turf-700 object-cover', className)}
+      className={cx('shrink-0 rounded-full bg-ink-700 object-cover', className)}
     />
   );
 }
@@ -153,7 +152,7 @@ export function Medal({ place, size = 18, className }) {
     <span
       title={PLACE_LABEL[place]}
       aria-label={PLACE_LABEL[place]}
-      className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-display font-black text-turf-900 ring-2 ring-turf-900', place === 1 && 'champ-medal', className)}
+      className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-display font-black text-ink-900 ring-2 ring-ink-900', place === 1 && 'champ-medal', className)}
       style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.6) }}
     >
       {place === 1 ? (
@@ -172,9 +171,9 @@ export function TeamAvatar({ team, size = 40, className, honors = true }) {
     ? { boxShadow: place === 1 ? `0 0 0 2px ${PLACE_COLOR[1]}, 0 0 14px 2px rgba(255,211,107,0.55)` : `0 0 0 2px ${PLACE_COLOR[place]}` }
     : undefined;
   const inner = team?.avatar ? (
-    <img src={team.avatar} alt="" style={{ ...style, ...ringStyle }} className={cx('shrink-0 rounded-full object-cover bg-turf-700', place === 1 && 'champ-glow', className)} />
+    <img src={team.avatar} alt="" style={{ ...style, ...ringStyle }} className={cx('shrink-0 rounded-full object-cover bg-ink-700', place === 1 && 'champ-glow', className)} />
   ) : (
-    <div style={{ ...style, ...ringStyle }} className={cx('flex shrink-0 items-center justify-center rounded-full bg-turf-700 font-display font-bold text-gold', place === 1 && 'champ-glow', className)}>
+    <div style={{ ...style, ...ringStyle }} className={cx('flex shrink-0 items-center justify-center rounded-full bg-ink-700 font-display font-bold text-cash', place === 1 && 'champ-glow', className)}>
       {(team?.displayName || team?.teamName || '?')[0]?.toUpperCase()}
     </div>
   );
@@ -196,9 +195,9 @@ export function PlayerRow({ player, right, onClick, selected, disabled, sub, cla
       onClick={disabled ? undefined : onClick}
       disabled={onClick ? disabled : undefined}
       className={cx(
-        'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors min-h-[56px]',
-        onClick && !disabled && 'hover:bg-white/[0.04] active:bg-white/[0.07]',
-        selected && 'bg-gold/[0.09]',
+        'flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors min-h-[58px]',
+        onClick && !disabled && 'hover:bg-ink-750 active:bg-ink-700',
+        selected && 'bg-cash/[0.08]',
         disabled && 'opacity-40',
         className
       )}
@@ -219,7 +218,7 @@ export function PlayerRow({ player, right, onClick, selected, disabled, sub, cla
 
 export function Segmented({ options, value, onChange, className }) {
   return (
-    <div className={cx('flex rounded-xl bg-black/25 p-1', className)} role="tablist">
+    <div className={cx('flex rounded-full border border-line bg-ink-850 p-1', className)} role="tablist">
       {options.map(o => (
         <button
           key={o.value}
@@ -227,12 +226,12 @@ export function Segmented({ options, value, onChange, className }) {
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition-colors whitespace-nowrap',
-            value === o.value ? 'bg-turf-600 text-chalk shadow' : 'text-muted hover:text-chalk'
+            'flex h-9 flex-1 items-center justify-center whitespace-nowrap rounded-full px-3 text-[13px] font-semibold transition-colors',
+            value === o.value ? 'bg-chalk text-ink-950' : 'text-muted hover:text-chalk'
           )}
         >
           {o.label}
-          {o.count ? <span className="ml-1.5 rounded-full bg-gold px-1.5 text-[11px] font-bold text-turf-900">{o.count}</span> : null}
+          {o.count ? <span className="ml-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-cash px-1 text-[11px] font-bold text-ink-950">{o.count}</span> : null}
         </button>
       ))}
     </div>
@@ -242,7 +241,7 @@ export function Segmented({ options, value, onChange, className }) {
 export function SearchInput({ value, onChange, placeholder = 'Search players', className }) {
   return (
     <div className={cx('relative', className)}>
-      <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dim" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-dim" fill="none" stroke="currentColor" strokeWidth="2.2">
         <circle cx="9" cy="9" r="6" /><path d="m14 14 4 4" strokeLinecap="round" />
       </svg>
       <input
@@ -250,7 +249,7 @@ export function SearchInput({ value, onChange, placeholder = 'Search players', c
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-11 w-full rounded-xl border border-white/[0.08] bg-black/25 pl-9 pr-3 text-[15px] text-chalk placeholder:text-dim focus:border-gold/60 focus:outline-none"
+        className="h-11 w-full rounded-[14px] border border-transparent bg-ink-700 pl-10 pr-3 text-[15px] text-chalk placeholder:text-dim focus:border-cash/60 focus:outline-none"
       />
     </div>
   );
@@ -266,8 +265,8 @@ export function PosFilter({ value, onChange, options = POSITION_FILTERS }) {
           key={p}
           onClick={() => onChange(p)}
           className={cx(
-            'h-8 shrink-0 rounded-full px-3 text-xs font-bold transition-colors',
-            value === p ? 'bg-chalk text-turf-900' : 'bg-white/[0.06] text-muted hover:text-chalk'
+            'press h-8 shrink-0 rounded-full px-3.5 text-[12px] font-bold',
+            value === p ? 'bg-chalk text-ink-950' : 'bg-ink-700 text-muted hover:text-chalk'
           )}
         >
           {p === 'ALL' ? 'All' : p}
@@ -280,34 +279,35 @@ export function PosFilter({ value, onChange, options = POSITION_FILTERS }) {
 export function EmptyState({ title, children, action }) {
   return (
     <div className="px-6 py-10 text-center">
-      <div className="font-display text-xl font-bold text-chalk">{title}</div>
-      {children && <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted">{children}</p>}
+      <div className="font-display text-lg font-extrabold text-chalk">{title}</div>
+      {children && <p className="mx-auto mt-1.5 max-w-xs text-sm leading-snug text-muted">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
-export function Stat({ value, label, tone = 'chalk' }) {
-  const tones = { chalk: 'text-chalk', gold: 'text-gold', sky: 'text-sky', flag: 'text-flag' };
+export function Stat({ value, label, tone: t = 'chalk' }) {
+  const tones = { chalk: 'text-chalk', cash: 'text-cash', sky: 'text-sky', signal: 'text-signal' };
   return (
     <div className="min-w-0">
-      <div className={cx('font-display text-3xl font-extrabold leading-none', tones[tone])}>{value}</div>
-      <div className="mt-1 text-xs font-medium text-muted">{label}</div>
+      <div className={cx('font-display display-slant text-3xl font-black leading-none tabular', tones[tone(t)])}>{value}</div>
+      <div className="mt-1.5 text-xs font-medium text-muted">{label}</div>
     </div>
   );
 }
 
-export function Notice({ tone = 'gold', title, children, className }) {
+// Inline message: a colored edge, not a tinted box.
+export function Notice({ tone: t = 'cash', title, children, className }) {
   const tones = {
-    gold: 'border-gold/30 bg-gold/[0.08] text-gold',
-    sky: 'border-sky/30 bg-sky/[0.08] text-sky',
-    flag: 'border-flag/30 bg-flag/[0.08] text-flag',
-    red: 'border-red-400/30 bg-red-500/[0.08] text-red-300',
+    cash: 'border-l-cash [&_.notice-title]:text-cash',
+    sky: 'border-l-sky [&_.notice-title]:text-sky',
+    signal: 'border-l-signal [&_.notice-title]:text-signal-light',
+    red: 'border-l-signal [&_.notice-title]:text-signal-light',
   };
   return (
-    <div className={cx('rounded-2xl border px-4 py-3 text-sm', tones[tone], className)}>
-      {title && <div className="font-bold">{title}</div>}
-      {children && <div className={cx(title && 'mt-0.5', 'opacity-90')}>{children}</div>}
+    <div className={cx('rounded-[14px] border border-line border-l-[3px] bg-ink-800 px-4 py-3 text-[14px] leading-snug', tones[tone(t)], className)}>
+      {title && <div className="notice-title font-bold">{title}</div>}
+      {children && <div className={cx(title && 'mt-0.5', title ? 'text-muted' : 'text-chalk/90')}>{children}</div>}
     </div>
   );
 }
@@ -325,22 +325,22 @@ export function Sheet({ open, onClose, title, children, footer, wide }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink-950/75 backdrop-blur-sm" onClick={onClose} />
       <div
         className={cx(
-          'relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/[0.08] bg-turf-850 animate-sheet-up md:rounded-3xl md:animate-pop-in',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-line bg-ink-800 animate-sheet-up md:rounded-[28px] md:animate-pop-in',
           wide ? 'md:max-w-3xl' : 'md:max-w-lg'
         )}
       >
-        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-white/20 md:hidden" />
+        <div className="mx-auto mt-2.5 h-[5px] w-9 shrink-0 rounded-full bg-ink-500 md:hidden" />
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-3 md:pt-5">
-          <h2 className="font-display text-2xl font-bold leading-none text-chalk">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="-mr-2 flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-white/[0.06] hover:text-chalk">
-            <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" /></svg>
+          <h2 className="font-display text-[22px] font-extrabold leading-none text-chalk">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="press -mr-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-ink-700 text-muted hover:text-chalk">
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m5 5 10 10M15 5 5 15" strokeLinecap="round" /></svg>
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-        {footer && <div className="shrink-0 border-t border-white/[0.06] bg-turf-900/60 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
+        {footer && <div className="shrink-0 border-t border-line bg-ink-850 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </div>
   );
@@ -348,9 +348,9 @@ export function Sheet({ open, onClose, title, children, footer, wide }) {
 
 // ---- Toasts: tiny global event bus so any page can confirm an action ----
 const listeners = new Set();
-export function toast(message, tone = 'gold') {
-  const t = { id: Date.now() + Math.random(), message, tone };
-  listeners.forEach(fn => fn(t));
+export function toast(message, t = 'cash') {
+  const item = { id: Date.now() + Math.random(), message, tone: tone(t) };
+  listeners.forEach(fn => fn(item));
 }
 
 export function Toaster() {
@@ -363,19 +363,61 @@ export function Toaster() {
     listeners.add(fn);
     return () => listeners.delete(fn);
   }, []);
-  const tones = {
-    gold: 'border-gold/40 bg-turf-800 text-chalk',
-    red: 'border-red-400/40 bg-[#2a1414] text-red-200',
-    sky: 'border-sky/40 bg-turf-800 text-chalk',
-  };
+  const dots = { cash: 'bg-cash', red: 'bg-signal', signal: 'bg-signal', sky: 'bg-sky' };
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[70] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+78px)] z-[70] flex flex-col items-center gap-2 px-4 md:bottom-6" aria-live="polite">
       {items.map(t => (
-        <div key={t.id} className={cx('pointer-events-auto max-w-md rounded-xl border px-4 py-3 text-sm font-semibold shadow-card animate-toast-in', tones[t.tone] || tones.gold)}>
+        <div key={t.id} className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-full bg-chalk py-2.5 pl-3.5 pr-4 text-[14px] font-semibold text-ink-950 shadow-float animate-toast-in">
+          <span className={cx('h-2 w-2 shrink-0 rounded-full', dots[t.tone] || dots.cash)} />
           {t.message}
         </div>
       ))}
     </div>
+  );
+}
+
+// ---- Confirm sheet: an in-app replacement for window.confirm() ----
+// await confirmSheet({ title, message, confirmLabel, danger }) -> true / false
+const confirmListeners = new Set();
+export function confirmSheet(opts) {
+  if (!confirmListeners.size) return Promise.resolve(window.confirm([opts.title, opts.message].filter(Boolean).join('\n\n')));
+  return new Promise(resolve => confirmListeners.forEach(fn => fn({ ...opts, resolve })));
+}
+
+// Drop-in for window.confirm(text): long prompts become the sheet body.
+export function ask(text, opts = {}) {
+  const str = String(text);
+  const [first, ...rest] = str.split('\n\n');
+  const short = first.length <= 64;
+  return confirmSheet({
+    title: short ? first : 'Are you sure?',
+    message: short ? rest.join('\n\n') : str,
+    confirmLabel: 'Continue',
+    danger: /delete|clear|wipe|permanent|cannot be undone|overwrite|reset/i.test(str),
+    ...opts,
+  });
+}
+
+export function ConfirmHost() {
+  const [req, setReq] = useState(null);
+  useEffect(() => {
+    const fn = r => setReq(r);
+    confirmListeners.add(fn);
+    return () => confirmListeners.delete(fn);
+  }, []);
+  const close = ok => { req?.resolve(ok); setReq(null); };
+  return (
+    <Sheet open={!!req} onClose={() => close(false)} title={req?.title || 'Are you sure?'}>
+      {req && (
+        <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {req.message && <div className="whitespace-pre-line text-[15px] leading-relaxed text-muted">{req.message}</div>}
+          <div className="mt-5 grid grid-cols-2 gap-2">
+            <Button size="lg" onClick={() => close(false)}>{req.cancelLabel || 'Cancel'}</Button>
+            <Button size="lg" variant={req.danger ? 'solidDanger' : 'primary'} onClick={() => close(true)}>{req.confirmLabel || 'Confirm'}</Button>
+          </div>
+        </div>
+      )}
+    </Sheet>
   );
 }
 

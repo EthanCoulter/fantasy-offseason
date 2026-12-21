@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../store';
-import { Page, Card, CardHeader, Button, SearchInput, PosFilter, PlayerAvatar, PosChip, EmptyState, toast } from '../components/ui';
+import { Page, Card, CardHeader, Button, SearchInput, PosFilter, PlayerAvatar, PosChip, EmptyState, toast, ask } from '../components/ui';
 import PinScreen from '../components/PinScreen';
 import { hashPin } from '../utils/pinHash';
 
@@ -131,8 +131,8 @@ export default function DraftQueuePage() {
   const handleRemove = (id) => removeFromQueue(myRosterId, id);
   const handleUp = (i) => moveInQueue(myRosterId, i, i - 1);
   const handleDown = (i) => moveInQueue(myRosterId, i, i + 1);
-  const handleClear = () => {
-    if (window.confirm('Clear your entire draft queue? This cannot be undone.')) {
+  const handleClear = async () => {
+    if (await ask('Clear your entire draft queue? This cannot be undone.')) {
       setDraftQueue(myRosterId, []);
     }
   };
@@ -192,9 +192,9 @@ export default function DraftQueuePage() {
       <Card className="flex items-center gap-3 p-4">
         {nextAutoPick ? (
           <>
-            <PlayerAvatar playerId={nextAutoPick.id} name={nextName} size={52} className="ring-2 ring-gold" />
+            <PlayerAvatar playerId={nextAutoPick.id} name={nextName} size={52} className="ring-2 ring-cash" />
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-gold">Auto-pick right now</div>
+              <div className="text-xs font-bold text-cash">Auto-pick right now</div>
               <div className="truncate font-display text-2xl font-extrabold leading-tight text-chalk">{nextName}</div>
               <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={nextAutoPick.player.position} className="h-5 text-[10px]" />{nextAutoPick.player.team || 'FA'}</div>
             </div>
@@ -214,22 +214,22 @@ export default function DraftQueuePage() {
         {myQueue.length === 0 ? (
           <EmptyState title="Nothing queued">Add players below, best first.</EmptyState>
         ) : (
-          <div className="divide-y divide-white/[0.05] pb-1">
+          <div className="divide-y divide-line pb-1">
             {myQueue.map((pid, i) => {
               const p = playerDB?.[pid];
               const name = p ? p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() : `Unknown (${pid})`;
               return (
                 <div key={pid} className="flex min-h-[60px] items-center gap-2.5 px-4 py-2">
-                  <span className="w-6 shrink-0 text-center font-display text-lg font-black text-gold">{i + 1}</span>
+                  <span className="w-6 shrink-0 text-center font-display text-lg font-black text-cash">{i + 1}</span>
                   <PlayerAvatar playerId={pid} name={name} size={38} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[15px] font-semibold text-chalk">{name}</div>
                     <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={p?.position} className="h-5 min-w-[2rem] text-[10px]" />{p?.team || 'FA'}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button onClick={() => handleUp(i)} disabled={i === 0} aria-label={`Move ${name} up`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▲</button>
-                    <button onClick={() => handleDown(i)} disabled={i === myQueue.length - 1} aria-label={`Move ${name} down`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▼</button>
-                    <button onClick={() => handleRemove(pid)} aria-label={`Remove ${name}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-lg text-dim hover:text-red-300">×</button>
+                    <button onClick={() => handleUp(i)} disabled={i === 0} aria-label={`Move ${name} up`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-700 text-muted active:bg-ink-600 disabled:opacity-25">▲</button>
+                    <button onClick={() => handleDown(i)} disabled={i === myQueue.length - 1} aria-label={`Move ${name} down`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink-700 text-muted active:bg-ink-600 disabled:opacity-25">▼</button>
+                    <button onClick={() => handleRemove(pid)} aria-label={`Remove ${name}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-lg text-dim hover:text-signal-light">×</button>
                   </div>
                 </div>
               );
@@ -248,16 +248,16 @@ export default function DraftQueuePage() {
         {searchResults.length === 0 ? (
           <EmptyState title={Object.keys(playerDB || {}).length === 0 ? 'Loading players…' : 'No matches'} />
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {searchResults.map(p => (
-              <button key={p.id} onClick={() => { handleAdd(p.id); toast(`Queued ${p.name}`); }} className="flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-white/[0.06]">
+              <button key={p.id} onClick={() => { handleAdd(p.id); toast(`Queued ${p.name}`); }} className="flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-ink-600">
                 <span className="w-8 shrink-0 text-right font-display text-sm font-bold text-dim">{p.adp || '–'}</span>
                 <PlayerAvatar playerId={p.id} name={p.name} size={38} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-semibold text-chalk">{p.name}</div>
                   <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={p.position} className="h-5 min-w-[2rem] text-[10px]" />{p.team || 'FA'}</div>
                 </div>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xl font-bold text-gold">+</span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cash/15 text-xl font-bold text-cash">+</span>
               </button>
             ))}
           </div>

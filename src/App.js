@@ -7,9 +7,9 @@ import Layout from './components/Layout';
 function LoadingScreen({ message }) {
   return (
     <div className="min-h-screen flex flex-col items-start justify-center gap-4 p-8 max-w-md mx-auto">
-      <h1 className="font-display font-black text-[#e3a83d] leading-[0.82] text-6xl">{LEAGUE_NAME}</h1>
-      <div className="flex items-center gap-2 text-[#a3b8ab] text-sm" role="status">
-        <div className="w-4 h-4 border-2 border-[#e3a83d] border-t-transparent rounded-full animate-spin" />
+      <h1 className="font-display display-slant font-black text-chalk leading-[0.88] tracking-tight text-[3.4rem]">{LEAGUE_NAME}</h1>
+      <div className="flex items-center gap-2 text-muted text-sm" role="status">
+        <div className="w-4 h-4 border-2 border-cash border-t-transparent rounded-full animate-spin" />
         {message}
       </div>
     </div>
@@ -20,11 +20,11 @@ function ErrorScreen({ error, onRetry }) {
   return (
     <div className="min-h-screen flex flex-col items-start justify-center gap-4 p-8 max-w-md mx-auto">
       <h1 className="font-display font-extrabold text-4xl text-[#f3f0e4]">Couldn’t reach Sleeper</h1>
-      <p className="text-[#a3b8ab] text-sm">
+      <p className="text-muted text-sm">
         The league data didn’t load. Check your connection, then try again. If it keeps failing, Sleeper may be down.
       </p>
-      <div className="text-[#a3b8ab] text-xs bg-[#11231a] border border-[#284636] rounded-lg px-3 py-2 w-full break-words">{error}</div>
-      <button onClick={onRetry} className="px-6 py-2.5 bg-[#e3a83d] text-[#0c1a13] font-bold rounded-lg hover:bg-[#f0bd5a] transition-colors">
+      <div className="text-muted text-xs bg-ink-800 border border-line rounded-lg px-3 py-2 w-full break-words">{error}</div>
+      <button onClick={onRetry} className="px-6 py-2.5 bg-cash text-ink-900 font-bold rounded-lg hover:bg-cash-light transition-colors">
         Try again
       </button>
     </div>

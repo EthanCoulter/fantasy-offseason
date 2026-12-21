@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore, { clockSecondsForRound, projectDraftOrder } from '../store';
 import { posPill } from '../utils/posColors';
-import { Card, Button, Badge, Sheet, Segmented, SearchInput, PosFilter, PlayerAvatar, PosChip, TeamAvatar, EmptyState, toast, formatClock, cx } from '../components/ui';
+import { Card, Button, Badge, Sheet, Segmented, SearchInput, PosFilter, PlayerAvatar, PosChip, TeamAvatar, EmptyState, toast, formatClock, cx, ask } from '../components/ui';
 import { TradeBuilder, TradeCard } from './TradePage';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
@@ -129,7 +129,7 @@ export default function DraftPickPage() {
   const outgoingPending = (trades || []).filter(t => t.fromRosterId === myRosterId && t.status === 'pending');
 
   const handleTradeAction = async (trade, status) => {
-    if (status === 'accepted' && !window.confirm('Accept this trade? Players and picks move right away.')) return;
+    if (status === 'accepted' && !await ask('Accept this trade? Players and picks move right away.')) return;
     const r = await updateTradeStatus(trade.id, status);
     if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
     else toast(status === 'accepted' ? 'Trade done — draft order updated' : status === 'rejected' ? 'Trade declined' : 'Offer withdrawn');
@@ -139,7 +139,7 @@ export default function DraftPickPage() {
     if (!selected || submitting) return;
     setSubmitting(true);
     setError('');
-    const result = await makeDraftPick({ rosterId: myRosterId, playerId: selected.id });
+    const result = await makeDraftPick({ rosterId: myRosterId, playerId: selected.id, expectedPickIndex: currentSlot?.pickIndex });
     setSubmitting(false);
     if (!result.success) { setError((result.errors || ['Pick rejected']).join('. ')); return; }
     setSelected(null);
@@ -161,58 +161,58 @@ export default function DraftPickPage() {
       {flash && flash.phase === 'big' && (
         <div className="fixed inset-0 z-[65] flex cursor-pointer items-center justify-center bg-black/85 p-4 backdrop-blur-sm" onClick={dismissFlash} role="button" aria-label="Dismiss pick announcement">
           <div className="w-full max-w-md animate-pick-slam md:max-w-3xl">
-            <div className="relative overflow-hidden rounded-3xl border-2 border-gold/50 bg-gradient-to-br from-turf-900 via-turf-800 to-turf-900 animate-pick-pulse">
+            <div className="relative overflow-hidden rounded-3xl border-2 border-cash/50 bg-gradient-to-br from-ink-900 via-ink-800 to-ink-900 animate-pick-pulse">
               <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute bottom-0 top-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" /></div>
               <div className="relative flex flex-col items-center gap-5 p-7 text-center md:flex-row md:p-10 md:text-left">
                 <div className="relative shrink-0">
-                  <div className="h-40 w-40 overflow-hidden rounded-full border-4 border-gold/60 bg-turf-700 md:h-56 md:w-56">
+                  <div className="h-40 w-40 overflow-hidden rounded-full border-4 border-cash/60 bg-ink-700 md:h-56 md:w-56">
                     {flash.playerId && <img src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`} alt="" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
                   </div>
                   <div className={cx('absolute -bottom-1 -right-1 rounded-lg border-2 px-3 py-1 text-sm font-black', posPill(flash.pos))}>{flash.pos}</div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-gold">The pick is in · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
+                  <div className="text-sm font-bold text-cash">The pick is in · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
                   <div className="mt-1 font-display text-2xl font-bold text-muted md:text-3xl">{flash.team}</div>
                   <div className="font-display text-5xl font-black leading-[0.95] text-chalk md:text-7xl">{flash.player}</div>
                   {flash.nflTeam && <div className="mt-2 text-lg font-semibold text-muted">{flash.nflTeam}</div>}
                 </div>
               </div>
-              <div className="relative border-t border-white/10 bg-black/30 px-5 py-3 text-center text-xs text-muted">Tap anywhere to close</div>
+              <div className="relative border-t border-line bg-ink-850 px-5 py-3 text-center text-xs text-muted">Tap anywhere to close</div>
             </div>
           </div>
         </div>
       )}
 
       {/* Clock */}
-      <Card className={cx('overflow-hidden p-0', isOnTheClock && 'ring-2 ring-gold', isOnTheClock && timerDanger && 'ring-red-500')}>
-        <div className={cx('flex items-center gap-4 p-4', isOnTheClock ? 'bg-gold/[0.1]' : '')}>
+      <Card className={cx('overflow-hidden p-0', isOnTheClock && 'ring-2 ring-cash', isOnTheClock && timerDanger && 'ring-signal')}>
+        <div className={cx('flex items-center gap-4 p-4', isOnTheClock ? 'bg-cash/[0.1]' : '')}>
           <TeamAvatar team={onClockTeam} size={48} />
           <div className="min-w-0 flex-1">
-            <div className={cx('text-xs font-bold', isOnTheClock ? 'text-gold' : 'text-muted')}>
+            <div className={cx('text-xs font-bold', isOnTheClock ? 'text-cash' : 'text-muted')}>
               {isOnTheClock ? "You're on the clock" : 'On the clock'}
-              {draftState.isTrial && <Badge tone="flag" className="ml-2">Trial</Badge>}
+              {draftState.isTrial && <Badge tone="signal" className="ml-2">Trial</Badge>}
             </div>
             <div className="truncate font-display text-2xl font-extrabold leading-tight text-chalk">{isOnTheClock ? 'Make your pick' : onClockTeam?.teamName || '—'}</div>
             {currentSlot && (
               <div className="text-xs text-muted">
                 Pick {currentSlot.round}.{String(currentSlot.slot).padStart(2, '0')} · #{currentSlot.pickIndex + 1} overall
-                {originalTeam && <span className="text-flag"> · via {originalTeam.teamName}</span>}
+                {originalTeam && <span className="text-signal"> · via {originalTeam.teamName}</span>}
               </div>
             )}
           </div>
           <div className="text-right">
-            <div className={cx('font-display text-4xl font-black leading-none tabular', paused ? 'text-dim' : timerDanger ? 'text-red-400' : 'text-chalk')}>
+            <div className={cx('font-display text-4xl font-black leading-none tabular', paused ? 'text-dim' : timerDanger ? 'text-signal-light' : 'text-chalk')}>
               {paused ? 'II' : formatClock(remaining)}
             </div>
             <div className="mt-1 text-[11px] text-dim">{paused ? 'Paused' : `${clockSecs}s clock`}</div>
           </div>
         </div>
         {!isOnTheClock && myNextSlot && (
-          <div className="flex items-center justify-between border-t border-white/[0.06] px-4 py-2.5 text-sm">
+          <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-sm">
             <span className="text-muted">Your next pick</span>
             <span className="font-semibold text-chalk">
               {myNextSlot.round}.{String(myNextSlot.slot).padStart(2, '0')}
-              <span className="ml-2 text-gold">{myNextSlot.picksUntil === 1 ? 'up next' : `${myNextSlot.picksUntil} away`}</span>
+              <span className="ml-2 text-cash">{myNextSlot.picksUntil === 1 ? 'up next' : `${myNextSlot.picksUntil} away`}</span>
             </span>
           </div>
         )}
@@ -251,7 +251,7 @@ export default function DraftPickPage() {
         {available.length === 0 ? (
           <EmptyState title={listMode === 'queue' ? 'Queue is empty' : 'No players found'} />
         ) : (
-          <div className="divide-y divide-white/[0.05]">
+          <div className="divide-y divide-line">
             {available.map((p, i) => {
               const on = selected?.id === p.id;
               return (
@@ -259,7 +259,7 @@ export default function DraftPickPage() {
                   key={p.id}
                   onClick={() => setSelected(on ? null : p)}
                   aria-pressed={on}
-                  className={cx('flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left active:bg-white/[0.06]', on && 'bg-gold/[0.1]')}
+                  className={cx('flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left active:bg-ink-600', on && 'bg-cash/[0.1]')}
                 >
                   <span className="w-7 shrink-0 text-right font-display text-sm font-bold text-dim">{listMode === 'queue' ? i + 1 : p.adp || '–'}</span>
                   <PlayerAvatar playerId={p.id} name={p.name} size={40} />
@@ -271,7 +271,7 @@ export default function DraftPickPage() {
                       {listMode === 'all' && queueSet.has(p.id) && <span className="font-semibold text-sky">In queue</span>}
                     </div>
                   </div>
-                  <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-black', on ? 'border-gold bg-gold text-turf-900' : 'border-white/15 text-transparent')}>✓</span>
+                  <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-black', on ? 'border-cash bg-cash text-ink-900' : 'border-white/15 text-transparent')}>✓</span>
                 </button>
               );
             })}
@@ -281,7 +281,7 @@ export default function DraftPickPage() {
 
       {/* Submit bar */}
       {isOnTheClock && (
-        <div className="fixed inset-x-0 bottom-[calc(4rem+max(env(safe-area-inset-bottom),0.375rem))] z-30 border-t border-gold/30 bg-turf-900/95 px-4 py-3 backdrop-blur-md md:bottom-0 md:left-64">
+        <div className="fixed inset-x-0 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+70px)] z-30 border-t border-cash/30 bg-ink-900/95 px-4 py-3 backdrop-blur-md md:bottom-0 md:left-64">
           <div className="mx-auto flex max-w-5xl items-center gap-3">
             <div className="min-w-0 flex-1">
               {selected ? (
@@ -292,7 +292,7 @@ export default function DraftPickPage() {
               ) : (
                 <span className="text-sm text-muted">Tap a player to select</span>
               )}
-              {error && <div className="mt-0.5 text-xs text-red-300">{error}</div>}
+              {error && <div className="mt-0.5 text-xs text-signal-light">{error}</div>}
             </div>
             <Button variant="primary" size="lg" disabled={!selected || submitting} onClick={handleSubmit} className="shadow-glow">
               {submitting ? 'Drafting…' : 'Draft'}

@@ -17,24 +17,24 @@
 // the maps as literal strings — do NOT interpolate the color/variant.
 
 export const POS_PILL = {
-  QB: 'bg-red-500/15 text-red-400 border-red-500/30',
-  RB: 'bg-green-500/15 text-green-400 border-green-500/30',
-  WR: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
-  TE: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
-  K:  'bg-purple-500/15 text-purple-400 border-purple-500/30',
-  DEF: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  DL: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  DE: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  DT: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  NT: 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
-  LB: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
-  ILB: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
-  OLB: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
-  DB: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
-  CB: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
-  S:  'bg-pink-500/15 text-pink-400 border-pink-500/30',
-  FS: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
-  SS: 'bg-pink-500/15 text-pink-400 border-pink-500/30',
+  QB: 'bg-[#ff6f91] text-ink-950 border-transparent',
+  RB: 'bg-[#3fe0b4] text-ink-950 border-transparent',
+  WR: 'bg-[#5db7ff] text-ink-950 border-transparent',
+  TE: 'bg-[#ffa94d] text-ink-950 border-transparent',
+  K: 'bg-[#b794ff] text-ink-950 border-transparent',
+  DEF: 'bg-[#ffd166] text-ink-950 border-transparent',
+  DL: 'bg-[#ffd166] text-ink-950 border-transparent',
+  DE: 'bg-[#ffd166] text-ink-950 border-transparent',
+  DT: 'bg-[#ffd166] text-ink-950 border-transparent',
+  NT: 'bg-[#ffd166] text-ink-950 border-transparent',
+  LB: 'bg-[#59d6ea] text-ink-950 border-transparent',
+  ILB: 'bg-[#59d6ea] text-ink-950 border-transparent',
+  OLB: 'bg-[#59d6ea] text-ink-950 border-transparent',
+  DB: 'bg-[#ff92d0] text-ink-950 border-transparent',
+  CB: 'bg-[#ff92d0] text-ink-950 border-transparent',
+  S: 'bg-[#ff92d0] text-ink-950 border-transparent',
+  FS: 'bg-[#ff92d0] text-ink-950 border-transparent',
+  SS: 'bg-[#ff92d0] text-ink-950 border-transparent',
 };
 
 // Soft container tint. The two extra classes `text-{color}` and the hover
@@ -84,9 +84,9 @@ export const POS_BOX_ON = {
   SS: 'bg-pink-500/15 border-pink-500/60',
 };
 
-const NEUTRAL_PILL = 'bg-[#183026] text-[#a3b8ab] border-[#284636]';
-const NEUTRAL_BOX = 'bg-[#0c1a13] border-[#284636]';
-const NEUTRAL_BOX_ON = 'bg-[#183026] border-[#3a5c4a]';
+const NEUTRAL_PILL = 'bg-ink-700 text-muted border-line';
+const NEUTRAL_BOX = 'bg-ink-900 border-line';
+const NEUTRAL_BOX_ON = 'bg-ink-700 border-[#3a5c4a]';
 
 export function posPill(pos) {
   return POS_PILL[pos] || NEUTRAL_PILL;

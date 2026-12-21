@@ -1,39 +1,44 @@
 /** @type {import('tailwindcss').Config} */
+// "Broadcast night": the look of a live NFL broadcast graphics package.
+// Navy field, flat solid panels, money green for actions and anything that's
+// yours, signal red-orange for anything live. Gold is reserved for medals.
 module.exports = {
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        // Field-at-night greens, darkest to lightest
-        turf: {
-          950: '#07120c',
-          900: '#0c1a13',
-          850: '#0f2118',
-          800: '#13291f',
-          750: '#173126',
-          700: '#1c3a2c',
-          600: '#284636',
-          500: '#3a5c4a',
+        // Surfaces, darkest to lightest
+        ink: {
+          950: '#060a14',
+          900: '#0a0f1c', // app background
+          850: '#0e1525',
+          800: '#121a2c', // panels
+          750: '#172034',
+          700: '#1c263c', // raised / inputs / pressed
+          600: '#263150',
+          500: '#3a4766',
         },
-        chalk: '#f3f0e4',
-        muted: '#a3b8ab',
-        dim: '#6f8a7b',
-        gold: { DEFAULT: '#e3a83d', light: '#f0bd5a', dark: '#cf9530' },
-        sky: { DEFAULT: '#7ec3ea', light: '#98d0f0' },
-        flag: '#ff7a45',
-        // legacy aliases still used by a few class strings
-        brand: { DEFAULT: '#e3a83d', dark: '#b8842a' },
-        surface: { 1: '#0c1a13', 2: '#11231a', 3: '#183026', 4: '#1f3a2d' },
-        border: { DEFAULT: '#284636', light: '#3a5c4a' },
+        line: '#212b42',
+        chalk: '#f3f5f9',
+        muted: '#98a3b8',
+        dim: '#626e86',
+        cash: { DEFAULT: '#36e08c', light: '#62eaa7', dark: '#1fc375' },
+        signal: { DEFAULT: '#ff5b3a', light: '#ff7d62' },
+        sky: { DEFAULT: '#5db7ff', light: '#86caff' },
+        medal: '#ffc941',
       },
       fontFamily: {
-        display: ['"Big Shoulders Display"', 'sans-serif'],
-        body: ['Figtree', 'sans-serif'],
-        sans: ['Figtree', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        body: ['Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Archivo', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+      },
+      borderRadius: {
+        panel: '22px',
       },
       boxShadow: {
-        card: '0 1px 0 0 rgba(255,255,255,0.04) inset, 0 10px 30px -12px rgba(0,0,0,0.6)',
-        glow: '0 0 0 1px rgba(227,168,61,0.35), 0 12px 40px -10px rgba(227,168,61,0.45)',
+        card: 'none',
+        float: '0 18px 40px -16px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06)',
+        glow: '0 0 0 1px rgba(54,224,140,0.45)',
       },
       keyframes: {
         'sheet-up': { '0%': { transform: 'translateY(100%)' }, '100%': { transform: 'translateY(0)' } },
@@ -41,7 +46,7 @@ module.exports = {
         'toast-in': { '0%': { opacity: 0, transform: 'translateY(12px)' }, '100%': { opacity: 1, transform: 'translateY(0)' } },
       },
       animation: {
-        'sheet-up': 'sheet-up 260ms cubic-bezier(0.2, 0.9, 0.3, 1) both',
+        'sheet-up': 'sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1) both',
         'pop-in': 'pop-in 200ms ease-out both',
         'toast-in': 'toast-in 220ms ease-out both',
       },

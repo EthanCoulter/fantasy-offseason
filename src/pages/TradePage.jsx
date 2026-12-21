@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import useStore, { validateTrade, calculateSlotImpact, isPickUsed, YEARS } from '../store';
-import { Page, Card, Button, Badge, Notice, Segmented, Sheet, PosChip, PlayerAvatar, TeamAvatar, EmptyState, toast, cx } from '../components/ui';
+import { Page, Card, Button, Badge, Notice, Segmented, Sheet, PosChip, PlayerAvatar, TeamAvatar, EmptyState, toast, cx, ask } from '../components/ui';
 
 const pickName = p => (p.position ? `${p.year} ${p.round}.${String(p.position).padStart(2, '0')}` : `${p.year} Round ${p.round}`);
 
@@ -10,13 +10,13 @@ export function AssetChip({ asset, onRemove, tone }) {
     <span
       className={cx(
         'inline-flex max-w-full items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[13px] font-semibold',
-        isPick ? 'border-sky/30 bg-sky/10 text-sky' : 'border-white/10 bg-white/[0.05] text-chalk',
+        isPick ? 'border-sky/30 bg-sky/10 text-sky' : 'border-line bg-ink-700 text-chalk',
         tone === 'get' && !isPick && 'border-emerald-400/25',
-        tone === 'give' && !isPick && 'border-red-400/25'
+        tone === 'give' && !isPick && 'border-signal/25'
       )}
     >
       {isPick ? (
-        <span className="flex h-6 items-center rounded-full bg-sky/20 px-1.5 text-[10px] font-extrabold">PICK</span>
+        <span className="flex h-6 items-center rounded-full bg-sky/20 px-1.5 text-[10px] font-extrabold">Pick</span>
       ) : (
         <PlayerAvatar playerId={asset.id} name={asset.name} size={24} />
       )}
@@ -57,12 +57,12 @@ function AssetPicker({ open, onClose, title, assets, selected, onToggle }) {
           {kind === 'players' ? 'Only players set as keepers can be traded.' : null}
         </EmptyState>
       ) : (
-        <div className="divide-y divide-white/[0.05] pb-2">
+        <div className="divide-y divide-line pb-2">
           {list.map(asset => {
             const on = selected.some(s => s.id === asset.id);
             const isPick = asset.type === 'pick';
             return (
-              <button key={asset.id} onClick={() => onToggle(asset)} aria-pressed={on} className={cx('flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-white/[0.06]', on && 'bg-gold/[0.08]')}>
+              <button key={asset.id} onClick={() => onToggle(asset)} aria-pressed={on} className={cx('flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-ink-600', on && 'bg-cash/[0.08]')}>
                 {isPick ? (
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky/15 font-display text-lg font-extrabold text-sky">R{asset.round}</span>
                 ) : (
@@ -71,10 +71,10 @@ function AssetPicker({ open, onClose, title, assets, selected, onToggle }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[15px] font-semibold text-chalk">{isPick ? pickName(asset) : asset.name}</div>
                   <div className="mt-0.5 flex items-center gap-2 text-xs text-muted">
-                    {isPick ? <span className={cx(asset.originalRosterId !== asset.currentRosterId && 'text-flag')}>{asset.originalRosterId !== asset.currentRosterId ? `Originally ${teamName(asset.originalRosterId) || 'another team'}` : 'Own pick'}</span> : <><PosChip pos={asset.position} className="h-5 min-w-[2rem] text-[10px]" />{asset.nflTeam || 'FA'}</>}
+                    {isPick ? <span className={cx(asset.originalRosterId !== asset.currentRosterId && 'text-signal')}>{asset.originalRosterId !== asset.currentRosterId ? `Originally ${teamName(asset.originalRosterId) || 'another team'}` : 'Own pick'}</span> : <><PosChip pos={asset.position} className="h-5 min-w-[2rem] text-[10px]" />{asset.nflTeam || 'FA'}</>}
                   </div>
                 </div>
-                <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-black', on ? 'border-gold bg-gold text-turf-900' : 'border-white/20 text-transparent')}>✓</span>
+                <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-xs font-black', on ? 'border-cash bg-cash text-ink-900' : 'border-white/20 text-transparent')}>✓</span>
               </button>
             );
           })}
@@ -100,7 +100,7 @@ export function TradeCard({ trade, teams, myRosterId, onAction, isCommish }) {
   };
 
   return (
-    <Card className={cx('p-4', incoming && 'ring-1 ring-gold/40')}>
+    <Card className={cx('p-4', incoming && 'ring-1 ring-cash/40')}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <Badge tone={tones[trade.status]}>{incoming ? 'Offer for you' : trade.status}</Badge>
         <span className="text-xs text-dim">{new Date(trade.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
@@ -115,12 +115,12 @@ export function TradeCard({ trade, teams, myRosterId, onAction, isCommish }) {
             <div className="flex flex-wrap gap-1.5">
               {assets.map(a => <AssetChip key={a.id} asset={a} />)}
             </div>
-            {impact(side) && <div className="mt-1 text-xs font-semibold text-flag">{impact(side)}</div>}
+            {impact(side) && <div className="mt-1 text-xs font-semibold text-signal">{impact(side)}</div>}
           </div>
         ))}
       </div>
       {(incoming || outgoing || (isCommish && trade.status === 'pending')) && (
-        <div className="mt-4 flex gap-2 border-t border-white/[0.06] pt-3">
+        <div className="mt-4 flex gap-2 border-t border-line pt-3">
           {incoming && <Button variant="primary" className="flex-1" onClick={() => onAction(trade, 'accepted')}>Accept</Button>}
           {incoming && <Button variant="danger" className="flex-1" onClick={() => onAction(trade, 'rejected')}>Decline</Button>}
           {outgoing && <Button variant="secondary" className="flex-1" onClick={() => onAction(trade, 'cancelled')}>Withdraw offer</Button>}
@@ -205,10 +205,10 @@ export function TradeBuilder({ onSent, inSheet }) {
                   <button
                     key={t.rosterId}
                     onClick={() => { setTargetTeamId(on ? null : t.rosterId); setTheirSelected([]); setErrors(null); }}
-                    className={cx('flex w-[4.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 transition-colors', on ? 'border-gold bg-gold/10' : 'border-white/[0.06] bg-white/[0.03]')}
+                    className={cx('flex w-[4.75rem] shrink-0 flex-col items-center gap-1.5 rounded-2xl border px-1 py-2.5 transition-colors', on ? 'border-cash bg-cash/10' : 'border-line bg-ink-750')}
                   >
                     <TeamAvatar team={t} size={40} />
-                    <span className={cx('w-full truncate text-center text-[11px] font-semibold', on ? 'text-gold' : 'text-muted')}>{t.displayName}</span>
+                    <span className={cx('w-full truncate text-center text-[11px] font-semibold', on ? 'text-cash' : 'text-muted')}>{t.displayName}</span>
                   </button>
                 );
               })}
@@ -236,7 +236,7 @@ export function TradeBuilder({ onSent, inSheet }) {
               {side.sel.length === 0 ? (
                 <button
                   onClick={() => (side.key === 'get' && !targetTeamId ? null : setPicker(side.key))}
-                  className="w-full rounded-xl border border-dashed border-white/10 py-5 text-sm text-dim"
+                  className="w-full rounded-xl border border-dashed border-line py-5 text-sm text-dim"
                 >
                   {side.key === 'get' && !targetTeamId ? 'Pick a team above first' : 'Tap to add players or picks'}
                 </button>
@@ -246,7 +246,7 @@ export function TradeBuilder({ onSent, inSheet }) {
                 </div>
               )}
               {burnedText(side.impact) && (
-                <div className="mt-3 text-xs font-semibold text-flag">
+                <div className="mt-3 text-xs font-semibold text-signal">
                   {side.key === 'give' ? 'You' : targetTeam?.teamName} lose{side.key === 'give' ? '' : 's'} {burnedText(side.impact)} keeper slot{(side.impact.offenseBurned + side.impact.defenseBurned) > 1 ? 's' : ''}.
                 </div>
               )}
@@ -264,7 +264,7 @@ export function TradeBuilder({ onSent, inSheet }) {
             </Notice>
           )}
 
-          <details className="rounded-2xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-sm text-muted">
+          <details className="rounded-[14px] border border-line bg-ink-800 px-4 py-3 text-sm text-muted">
             <summary className="cursor-pointer font-semibold text-chalk">Trade rules</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>Players plus {YEARS[0]} picks must match in count on both sides.</li>
@@ -275,8 +275,8 @@ export function TradeBuilder({ onSent, inSheet }) {
           </details>
 
           {/* Send bar */}
-          <div className={inSheet ? "pb-2" : "sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 md:bottom-4"}>
-            <Button variant="primary" size="lg" block disabled={!canSend} onClick={handlePropose} className="shadow-glow">
+          <div className={inSheet ? "pb-2" : "sticky bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+74px)] z-20 md:bottom-4"}>
+            <Button variant="primary" size="lg" block disabled={!canSend} onClick={handlePropose} className="shadow-float">
               {canSend ? `Send offer to ${targetTeam?.displayName}` : 'Build a legal trade to send'}
             </Button>
           </div>
@@ -310,7 +310,7 @@ export default function TradePage() {
 
   const handleAction = async (trade, status) => {
     const verbs = { accepted: 'Accept', rejected: 'Decline', cancelled: 'Withdraw' };
-    if (status === 'accepted' && !window.confirm(`${verbs[status]} this trade? Players and picks move right away.`)) return;
+    if (status === 'accepted' && !await ask(`${verbs[status]} this trade? Players and picks move right away.`)) return;
     const r = await updateTradeStatus(trade.id, status);
     if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
     else toast(status === 'accepted' ? 'Trade done' : status === 'rejected' ? 'Trade declined' : 'Offer withdrawn');
