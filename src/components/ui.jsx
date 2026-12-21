@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { posPill } from '../utils/posColors';
+import { usePlace, PLACE_COLOR, PLACE_LABEL } from '../utils/podium';
 
 // Shared building blocks for every page. Mobile first: touch targets are at
 // least 44px tall, lists are full-width rows, dialogs are bottom sheets on
@@ -140,15 +141,49 @@ export function PlayerAvatar({ playerId, name, size = 40, className }) {
   );
 }
 
-export function TeamAvatar({ team, size = 40, className }) {
-  const style = { width: size, height: size };
-  if (team?.avatar) {
-    return <img src={team.avatar} alt="" style={style} className={cx('shrink-0 rounded-full object-cover bg-turf-700', className)} />;
-  }
+// Small metallic medal: a crown for the champion, 2 / 3 for the others.
+export function Medal({ place, size = 18, className }) {
+  if (!place) return null;
+  const bg = {
+    1: 'linear-gradient(135deg,#fff1b8,#ffd36b 45%,#c98a1e)',
+    2: 'linear-gradient(135deg,#ffffff,#cfd8e0 50%,#8c99a5)',
+    3: 'linear-gradient(135deg,#ffd2ad,#d9925a 50%,#8a4f25)',
+  }[place];
   return (
-    <div style={style} className={cx('flex shrink-0 items-center justify-center rounded-full bg-turf-700 font-display font-bold text-gold', className)}>
+    <span
+      title={PLACE_LABEL[place]}
+      aria-label={PLACE_LABEL[place]}
+      className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-display font-black text-turf-900 ring-2 ring-turf-900', place === 1 && 'champ-medal', className)}
+      style={{ width: size, height: size, background: bg, fontSize: Math.round(size * 0.6) }}
+    >
+      {place === 1 ? (
+        <svg viewBox="0 0 24 24" style={{ width: size * 0.66, height: size * 0.66 }} fill="currentColor" aria-hidden><path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>
+      ) : place}
+    </span>
+  );
+}
+
+// Team picture. Last season's top three get a metallic ring and a medal
+// everywhere their avatar appears; the champion's ring glows.
+export function TeamAvatar({ team, size = 40, className, honors = true }) {
+  const place = usePlace(honors ? team?.rosterId : null);
+  const style = { width: size, height: size };
+  const ringStyle = place
+    ? { boxShadow: place === 1 ? `0 0 0 2px ${PLACE_COLOR[1]}, 0 0 14px 2px rgba(255,211,107,0.55)` : `0 0 0 2px ${PLACE_COLOR[place]}` }
+    : undefined;
+  const inner = team?.avatar ? (
+    <img src={team.avatar} alt="" style={{ ...style, ...ringStyle }} className={cx('shrink-0 rounded-full object-cover bg-turf-700', place === 1 && 'champ-glow', className)} />
+  ) : (
+    <div style={{ ...style, ...ringStyle }} className={cx('flex shrink-0 items-center justify-center rounded-full bg-turf-700 font-display font-bold text-gold', place === 1 && 'champ-glow', className)}>
       {(team?.displayName || team?.teamName || '?')[0]?.toUpperCase()}
     </div>
+  );
+  if (!place || size < 24) return inner;
+  return (
+    <span className="relative inline-flex shrink-0">
+      {inner}
+      <Medal place={place} size={Math.max(14, Math.round(size * 0.42))} className="absolute -bottom-1 -right-1" />
+    </span>
   );
 }
 

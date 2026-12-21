@@ -102,3 +102,35 @@ h1, h2, h3 { font-family: 'Big Shoulders Display', sans-serif; letter-spacing: 0
   0%, 100% { transform: translateX(-50%) rotate(0deg); }
   50% { transform: translateX(-50%) rotate(-7deg); }
 }
+
+/* ---------- Last season's podium ---------- */
+@keyframes champ-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgba(255, 211, 107, 0.5)); }
+  50% { filter: drop-shadow(0 0 9px rgba(255, 211, 107, 0.95)); }
+}
+.champ-glow { animation: champ-glow 2.4s ease-in-out infinite; }
+@keyframes champ-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.champ-medal { animation: champ-glow 2.4s ease-in-out infinite; }
+.champ-text {
+  background: linear-gradient(100deg, #c98a1e 0%, #ffd36b 30%, #fff6d6 50%, #ffd36b 70%, #c98a1e 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: champ-shimmer 4s linear infinite;
+}
+.podium-cell-1 {
+  background: linear-gradient(110deg, rgba(255, 211, 107, 0.12) 20%, rgba(255, 236, 170, 0.34) 50%, rgba(255, 211, 107, 0.12) 80%) !important;
+  background-size: 250% 100% !important;
+  animation: champ-shimmer 3.2s linear infinite;
+  box-shadow: inset 0 0 0 1px rgba(255, 211, 107, 0.65);
+}
+.podium-cell-2 {
+  background: linear-gradient(110deg, rgba(207, 216, 224, 0.07), rgba(207, 216, 224, 0.2), rgba(207, 216, 224, 0.07)) !important;
+  box-shadow: inset 0 0 0 1px rgba(207, 216, 224, 0.5);
+}
+.podium-cell-3 {
+  background: linear-gradient(110deg, rgba(217, 146, 90, 0.07), rgba(217, 146, 90, 0.2), rgba(217, 146, 90, 0.07)) !important;
+  box-shadow: inset 0 0 0 1px rgba(217, 146, 90, 0.5);
+}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import useStore, { ROUNDS, YEARS } from '../store';
-import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, cx } from '../components/ui';
+import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, cx } from '../components/ui';
+import { usePodium, PLACE_CELL } from '../utils/podium';
 
 // Round-based view for future draft years (no commissioner slot numbers yet).
 // For each round 1..ROUNDS, list every original roster's pick, showing
@@ -87,6 +88,7 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
 }
 
 export default function DraftBoardPage() {
+  const { byRoster: places } = usePodium();
   const { teams, teamAssets, draftPositions, draftState, currentUser } = useStore();
   const [selectedYear, setSelectedYear] = useState(YEARS[0]);
   const [round, setRound] = useState(1);
@@ -154,15 +156,16 @@ export default function DraftBoardPage() {
                   const traded = slot && slot.currentOwner !== slot.originalOwner;
                   const owner = m ? m.rosterId : slot?.currentOwner;
                   const mine = owner === me;
+                  const place = places[owner];
                   return (
-                    <div key={rank} className={cx('flex min-h-[60px] items-center gap-3 px-4 py-2', mine && 'bg-gold/[0.07]')}>
+                    <div key={rank} className={cx('flex min-h-[60px] items-center gap-3 px-4 py-2', mine && 'bg-gold/[0.07]', place && PLACE_CELL[place])}>
                       <span className="w-11 shrink-0 font-display text-lg font-extrabold text-dim">{round}.{String(rank).padStart(2, '0')}</span>
                       {m ? (
                         <>
                           <PlayerAvatar playerId={m.playerId} name={m.playerName} size={38} />
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-[15px] font-semibold text-chalk">{m.playerName}</div>
-                            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={m.position} className="h-5 min-w-[2rem] text-[10px]" /><span className="truncate">{getTeamName(m.rosterId)}</span></div>
+                            <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={m.position} className="h-5 min-w-[2rem] text-[10px]" /><span className="truncate">{getTeamName(m.rosterId)}</span>{place && <Medal place={place} size={16} />}</div>
                           </div>
                         </>
                       ) : slot ? (
@@ -207,12 +210,14 @@ export default function DraftBoardPage() {
                         const m = made[`${r}_${rank}`];
                         if (!slot && !m) return <td key={rank} className="px-2 py-2 text-center text-xs text-dim">—</td>;
                         const traded = slot && slot.currentOwner !== slot.originalOwner;
+                        const place = places[m ? m.rosterId : slot?.currentOwner];
                         return (
                           <td key={rank} className="px-1 py-1.5">
                             <div
-                              className={cx('rounded-lg border px-1.5 py-1.5 text-center', m ? 'border-white/10 bg-white/[0.05]' : traded ? 'border-flag/40 bg-flag/10' : 'border-gold/20 bg-gold/[0.05]', (m ? m.rosterId : slot?.currentOwner) === me && 'ring-1 ring-gold/60')}
+                              className={cx('rounded-lg border px-1.5 py-1.5 text-center', m ? 'border-white/10 bg-white/[0.05]' : traded ? 'border-flag/40 bg-flag/10' : 'border-gold/20 bg-gold/[0.05]', (m ? m.rosterId : slot?.currentOwner) === me && 'ring-1 ring-gold/60', place && cx('relative', PLACE_CELL[place]))}
                               title={traded ? `Originally ${getTeamName(slot.originalOwner)}, now ${getTeamName(slot.currentOwner)}` : getTeamName(slot?.currentOwner)}
                             >
+                              {place && <Medal place={place} size={14} className="absolute -right-1 -top-1" />}
                               {m ? (
                                 <>
                                   <div className="truncate text-[11px] font-bold leading-tight text-chalk">{m.playerName}</div>

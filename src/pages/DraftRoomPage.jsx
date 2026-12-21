@@ -5,6 +5,8 @@ import useStore, {
 } from '../store';
 import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/csv';
 import { posPill, posBoxOn } from '../utils/posColors';
+import { usePodium, PLACE_CELL } from '../utils/podium';
+import { Medal } from '../components/ui';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 // Sound only plays for picks in these rounds — later rounds are quick-fire
@@ -12,6 +14,7 @@ const DRAFT_SOUND_URL = '/draft-pick.mp3';
 const SOUND_ROUNDS = new Set([1, 2, 3]);
 
 export default function DraftRoomPage() {
+  const { byRoster: places } = usePodium();
   const {
     currentUser,
     teams,
@@ -442,7 +445,8 @@ export default function DraftRoomPage() {
                 className="text-3xl md:text-4xl font-black text-white"
                 style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.03em' }}
               >
-                {currentTeam?.teamName || '—'}
+                <span className={places[currentTeam?.rosterId] === 1 ? 'champ-text' : ''}>{currentTeam?.teamName || '—'}</span>
+                {places[currentTeam?.rosterId] && <Medal place={places[currentTeam.rosterId]} size={30} className="ml-3 align-middle" />}
               </div>
               <div className="text-xs text-[#a3b8ab]">
                 Round {currentSlot.round}, Pick {currentSlot.slot} (overall #{currentSlot.pickIndex + 1})
@@ -691,7 +695,7 @@ export default function DraftRoomPage() {
                       // true drafter so it's obvious who selected the player.
                       const drafter = teams.find(t => t.rosterId === pick.rosterId);
                       return (
-                        <td key={team.rosterId} className={`px-2 py-1.5 align-top ${posBoxOn(pick.position)} border-l border-[#284636]`}>
+                        <td key={team.rosterId} className={`px-2 py-1.5 align-top ${posBoxOn(pick.position)} border-l border-[#284636] ${PLACE_CELL[places[pick.rosterId]] || ''}`}>
                           <div className="text-[10px] font-bold text-white truncate max-w-[120px]">
                             {pick.playerName}
                           </div>
@@ -737,7 +741,7 @@ export default function DraftRoomPage() {
                             ? 'bg-[#e3a83d]/15 animate-pulse'
                             : isSkipped
                               ? 'bg-[#183026] opacity-50'
-                              : ''
+                              : PLACE_CELL[places[owner.rosterId]] || ''
                         }`}
                       >
                         <div className={`text-[10px] font-semibold truncate max-w-[120px] ${

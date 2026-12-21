@@ -2,6 +2,7 @@ import React from 'react';
 import useStore, { LOTTERY_SIZE, SEASON, pickHolder } from '../store';
 import { Page, Card, CardHeader, Button, Badge, TeamAvatar, EmptyState, toast, cx } from '../components/ui';
 import { TradeCard } from './TradePage';
+import { Podium } from '../components/Celebrate';
 
 const ORDINAL = n => {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -99,6 +100,8 @@ export default function CommissionerPage({ onNavigate }) {
           />
         </div>
       </Card>
+
+      <Podium compact />
 
       {/* Lottery results */}
       {lotteryDone && (

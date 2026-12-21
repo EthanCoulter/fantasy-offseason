@@ -2,6 +2,8 @@ import React, { useMemo, useState } from 'react';
 import useStore, { YEARS, LOTTERY_SIZE } from '../store';
 import { downloadCsv, buildLeagueRosterCsv, buildDraftRecapCsv } from '../utils/csv';
 import { Page, Card, Button, PlayerRow, TeamAvatar, Segmented, Badge, cx } from '../components/ui';
+import { Podium } from '../components/Celebrate';
+import { usePodium, PLACE_COLOR } from '../utils/podium';
 
 // The draft year comes from the league season, not the calendar (the offseason
 // for the 2027 draft runs while it is still 2026 on the calendar).
@@ -11,6 +13,7 @@ export default function LeaguePage() {
   const { teams, getAssets, draftPositions, teamAssets, playerDB, draftState, draftOrder, getMaxKeeperSlots, lottery } = useStore();
   const [expanded, setExpanded] = useState(null);
   const [sort, setSort] = useState('slot');
+  const { byRoster: places } = usePodium();
 
   const handleDownloadRoster = () => {
     const rows = buildLeagueRosterCsv({ teams, teamAssets, playerDB, draftState, currentYear: YEARS[0], years: YEARS });
@@ -48,6 +51,8 @@ export default function LeaguePage() {
         />
         {draftHasPicks && <Button size="sm" variant="ghost" onClick={handleDownloadDraft}>Draft recap CSV</Button>}
       </div>
+
+      <Podium />
 
       {lottery?.results?.length === LOTTERY_SIZE && (
         <Card className="p-4">
@@ -88,13 +93,14 @@ export default function LeaguePage() {
                   onClick={() => setExpanded(open ? null : team.rosterId)}
                   aria-expanded={open}
                   className="flex min-h-[68px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.03] active:bg-white/[0.05]"
+                  style={places[team.rosterId] ? { background: `linear-gradient(90deg, ${PLACE_COLOR[places[team.rosterId]]}1f, transparent 70%)` } : undefined}
                 >
                   <div className="w-8 shrink-0 text-center font-display text-2xl font-black leading-none text-gold">
                     {sort === 'slot' ? (pos || '–') : idx + 1}
                   </div>
                   <TeamAvatar team={team} size={40} />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[15px] font-semibold text-chalk">{team.teamName}</div>
+                    <div className={cx('truncate text-[15px] font-semibold', places[team.rosterId] === 1 ? 'champ-text' : 'text-chalk')}>{team.teamName}</div>
                     <div className="mt-0.5 truncate text-xs text-muted">
                       {team.wins}–{team.losses} · {keeperCount}/{keeperMax} keepers · {thisYear.length} picks
                     </div>
