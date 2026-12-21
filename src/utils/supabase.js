@@ -19,6 +19,7 @@ const BASE_TABLES = {
   savedMockDrafts: 'saved_mock_drafts',
   draftState: 'draft_state',
   draftQueues: 'draft_queues',
+  lottery: 'lottery',
 };
 
 export const TABLES = Object.fromEntries(

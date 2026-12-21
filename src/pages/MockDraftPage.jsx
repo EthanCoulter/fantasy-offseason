@@ -3,6 +3,7 @@ import useStore, { ROUNDS, YEARS, validateTrade } from '../store';
 import { hashPin } from '../utils/pinHash';
 import { posPill, posBox, posBoxOn } from '../utils/posColors';
 import PinScreen from '../components/PinScreen';
+import { Sheet, Page, Card, EmptyState, SearchInput } from '../components/ui';
 
 const OFFENSE_POS = ['QB', 'RB', 'WR', 'TE', 'K'];
 const IDP_POS = ['DL', 'DE', 'DT', 'LB', 'DB', 'CB', 'S'];
@@ -51,22 +52,10 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
     onClose();
   };
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4 pt-10 overflow-y-auto" onClick={onClose}>
-      <div className="w-full max-w-3xl bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
-          <div>
-            <h3 className="font-semibold text-white">Hypothetical Trade</h3>
-            <p className="text-[10px] text-[#6f8a7b]">
-              Mock draft only — does not affect real league keepers or picks
-            </p>
-          </div>
-          <button onClick={() => { reset(); onClose(); }} className="text-[#a3b8ab] hover:text-white">✕</button>
-        </div>
-
-        <div className="p-5 space-y-4">
+    <Sheet open={open} onClose={() => { reset(); onClose(); }} title="What-if trade" wide>
+        <div className="space-y-4 px-5 pb-5">
+          <p className="text-sm text-muted">Only changes your mock board. Real keepers and picks stay the same.</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] font-semibold uppercase tracking-wider text-[#a3b8ab] mb-1.5">Team A</label>
@@ -194,11 +183,10 @@ function HypotheticalTradeModal({ open, onClose, teams, teamAssets, onSubmit }) 
               onClick={handleSubmit}
               disabled={!sideAId || !sideBId || !validation || !validation.valid}
               className="px-4 py-2 text-xs bg-[#7ec3ea] text-black font-semibold rounded-lg hover:bg-[#98d0f0] disabled:opacity-30 disabled:cursor-not-allowed"
-            >Apply to Mock Draft</button>
+            >Apply to mock</button>
           </div>
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -230,23 +218,10 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
     return sorted.slice(0, 300);
   }, [availablePlayers, query, posFilter, sortBy]);
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 flex items-start justify-center p-4 pt-10" onClick={onClose}>
-      <div className="w-full max-w-2xl bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
-          <h3 className="font-semibold text-white">{title}</h3>
-          <button onClick={onClose} className="text-[#a3b8ab] hover:text-white">✕</button>
-        </div>
-        <div className="px-5 py-3 border-b border-[#284636] space-y-2">
-          <input
-            autoFocus
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Search name or team..."
-            className="w-full bg-[#183026] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d]"
-          />
+    <Sheet open={open} onClose={onClose} title={title}>
+        <div className="space-y-2 border-b border-white/[0.06] px-5 pb-3">
+          <SearchInput value={query} onChange={setQuery} placeholder="Search name or team" />
           <div className="flex gap-1.5 flex-wrap">
             {['ALL', 'OFF', 'QB', 'RB', 'WR', 'TE', 'K', 'IDP', 'DL', 'LB', 'DB'].map(p => (
               <button
@@ -278,14 +253,14 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
             ))}
           </div>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto divide-y divide-[#284636]">
+        <div className="divide-y divide-white/[0.05]">
           {filtered.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-[#a3b8ab]">No players found</div>
           ) : filtered.map(p => (
             <button
               key={p.id}
               onClick={() => { onSelect(p); onClose(); }}
-              className="w-full px-5 py-2.5 flex items-center gap-3 hover:bg-[#183026] transition-colors text-left"
+              className="flex min-h-[52px] w-full items-center gap-3 px-5 py-2.5 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07]"
             >
               <span className="text-[10px] font-bold text-[#6f8a7b] w-10 text-right">#{p.adp || '—'}</span>
               <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-9 text-center ${posPill(p.position)}`}>
@@ -296,8 +271,7 @@ function PlayerPicker({ open, onClose, availablePlayers, onSelect, title }) {
             </button>
           ))}
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 
@@ -558,28 +532,19 @@ export default function MockDraftPage() {
 
   // Early states
   if (!rosterId) {
-    return <div className="text-[#a3b8ab]">Mock Draft Board is for managers only.</div>;
+    return <Card><EmptyState title="Managers only">The mock draft board is for managers.</EmptyState></Card>;
   }
 
   const anyAssigned = Object.keys(draftPositions).length > 0;
   if (!anyAssigned) {
     return (
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center">
-        <div className="text-3xl mb-2">📋</div>
-        <div className="text-sm text-[#a3b8ab]">The commissioner must assign draft positions before mock drafts are available.</div>
-      </div>
+      <Card><EmptyState title="Draft slots aren't set yet">Mock drafts open once the commissioner sets the draft order.</EmptyState></Card>
     );
   }
 
   if (!unlocked) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
-            MOCK DRAFT BOARD
-          </h1>
-          <p className="text-[#a3b8ab] text-sm">Private · PIN-protected</p>
-        </div>
+      <Page title="Mock draft" subtitle="Your private prediction board.">
         <PinScreen
           mode={hasBoard ? 'unlock' : 'create'}
           onSubmit={hasBoard ? handleUnlock : handleCreatePin}
@@ -591,7 +556,7 @@ export default function MockDraftPage() {
             : 'Set a PIN to keep your board private. The same PIN unlocks your Draft Queue.'}
           resetLabel="Forgot PIN? Reset board (wipes your picks AND saved drafts)"
         />
-      </div>
+      </Page>
     );
   }
 
@@ -608,22 +573,20 @@ export default function MockDraftPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-white" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
-            MOCK DRAFT BOARD
-          </h1>
-          <p className="text-[#a3b8ab] text-sm">
-            Your private prediction · {filledCount}/{slots.length} picks filled
-          </p>
+      <div className="space-y-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[2rem] font-extrabold leading-[0.95] text-chalk md:text-4xl">Mock draft</h1>
+            <p className="mt-1.5 text-sm text-muted">{filledCount} of {slots.length} picks filled</p>
+          </div>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar md:mx-0 md:flex-wrap md:px-0">
           <div className="flex gap-1 p-1 bg-[#11231a] rounded-xl border border-[#284636]">
             {YEARS.map(y => (
               <button
                 key={y}
                 onClick={() => setSelectedYear(y)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                className={`h-8 px-4 rounded-lg text-sm font-semibold transition-all ${
                   selectedYear === y ? 'bg-[#183026] text-white' : 'text-[#a3b8ab] hover:text-white'
                 }`}
               >{y}</button>
@@ -631,33 +594,33 @@ export default function MockDraftPage() {
           </div>
           <button
             onClick={() => setMockTradeOpen(true)}
-            className="px-3 py-1.5 text-xs text-[#7ec3ea] hover:text-white border border-[#7ec3ea]/30 hover:border-[#7ec3ea] bg-[#7ec3ea]/10 rounded-xl transition-colors"
+            className="h-10 shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold text-[#7ec3ea] hover:text-white border border-[#7ec3ea]/30 hover:border-[#7ec3ea] bg-[#7ec3ea]/10 rounded-xl transition-colors"
             title="Simulate a trade in this mock draft only (doesn't affect real league state)"
-          >⇄ Hypothetical Trade</button>
+          >What-if trade</button>
           <button
             onClick={handleSaveAs}
             disabled={realPickCount === 0 && mockTrades.length === 0}
             title="Save the current board under a name so you can come back to it later"
-            className="px-3 py-1.5 text-xs text-[#e3a83d] hover:text-white border border-[#e3a83d]/30 hover:border-[#e3a83d] bg-[#e3a83d]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >💾 Save As…</button>
+            className="h-10 shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold text-[#e3a83d] hover:text-white border border-[#e3a83d]/30 hover:border-[#e3a83d] bg-[#e3a83d]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+          >Save as…</button>
           <button
             onClick={() => setSavedPanelOpen(o => !o)}
-            className={`px-3 py-1.5 text-xs border rounded-xl transition-colors ${
+            className={`h-10 shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold border rounded-xl transition-colors ${
               savedPanelOpen
                 ? 'bg-[#183026] text-white border-[#284636]'
                 : 'text-[#a3b8ab] border-[#284636] hover:text-white'
             }`}
             title="View / load / delete your saved mock drafts"
-          >📚 Saved ({mySaved.length})</button>
+          >Saved ({mySaved.length})</button>
           <button
             onClick={handleClearAll}
             disabled={realPickCount === 0}
-            className="px-3 py-1.5 text-xs text-[#ff7a45] hover:text-white border border-[#ff7a45]/30 hover:border-[#ff7a45] bg-[#ff7a45]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="h-10 shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold text-[#ff7a45] hover:text-white border border-[#ff7a45]/30 hover:border-[#ff7a45] bg-[#ff7a45]/10 rounded-xl transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >Clear All</button>
           <button
             onClick={() => { setUnlocked(false); setPinError(''); }}
-            className="px-3 py-1.5 text-xs text-[#a3b8ab] hover:text-white border border-[#284636] rounded-xl"
-          >🔒 Lock</button>
+            className="h-10 shrink-0 whitespace-nowrap px-3.5 text-sm font-semibold text-[#a3b8ab] hover:text-white border border-[#284636] rounded-xl"
+          >Lock</button>
         </div>
       </div>
 

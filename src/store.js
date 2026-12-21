@@ -431,7 +431,10 @@ export function projectDraftOrder(draftOrder, picks, keepers, teams, bonusPlayer
     const owner = slot.currentRosterId;
     const realPick = madeByCell.get(key);
     if (realPick) {
-      counts[owner] = (counts[owner] || 0) + 1;
+      // Count the pick against the team that actually made it. After an
+      // in-draft trade the slot's current owner can differ from the drafter.
+      const drafter = realPick.rosterId ?? owner;
+      counts[drafter] = (counts[drafter] || 0) + 1;
       projection.push({ ...slot, status: 'made', pick: realPick });
       return;
     }
@@ -445,6 +448,89 @@ export function projectDraftOrder(draftOrder, picks, keepers, teams, bonusPlayer
     projection.push({ ...slot, status: 'pending' });
   });
   return projection;
+}
+
+// Current-year picks that have already been used in the draft (trial or
+// real). Keyed `${round}_${slot}` — the same key the draft board uses.
+export function usedPickKeys(draftState) {
+  const s = new Set();
+  (draftState?.picks || []).forEach(p => { if (p) s.add(`${p.round}_${p.slot}`); });
+  return s;
+}
+
+// A pick asset is "used" once a player has been drafted with it. Used picks
+// can't be traded any more.
+export function isPickUsed(pick, draftState) {
+  if (!pick || pick.type !== 'pick' || pick.year !== YEARS[0] || pick.position == null) return false;
+  return usedPickKeys(draftState).has(`${pick.round}_${pick.position}`);
+}
+
+// Re-check that every asset in a trade still belongs to the side sending it.
+// Pending trades can go stale: the same player or pick may have moved in
+// another trade, or a pick may have been used in the draft since.
+function staleTradeErrors(state, fromRosterId, toRosterId, fromAssets, toAssets) {
+  const errors = [];
+  const check = (assets, rosterId) => {
+    const team = state.teams.find(t => t.rosterId === rosterId);
+    const name = team?.teamName || 'That team';
+    const keepers = state.keepers[rosterId] || [];
+    const owned = new Set((state.teamAssets[rosterId]?.picks || []).map(p => p.id));
+    assets.forEach(a => {
+      if (a.type === 'player' && !keepers.includes(a.id)) {
+        errors.push(`${a.name} is no longer one of ${name}'s keepers`);
+      }
+      if (a.type === 'pick') {
+        if (!owned.has(a.id)) errors.push(`${name} no longer owns ${a.label}`);
+        else if (isPickUsed(a, state.draftState)) errors.push(`${a.label} has already been used in the draft`);
+      }
+    });
+  };
+  check(fromAssets || [], fromRosterId);
+  check(toAssets || [], toRosterId);
+  return errors;
+}
+
+const EMPTY_LOTTERY = {
+  // Chance (in %) of winning the #1 pick for the teams in draft slots
+  // 1..4, i.e. the teams that finished 12th, 11th, 10th and 9th.
+  odds: [50, 25, 15, 10],
+  participants: [], // rosterIds snapshot, in pre-lottery slot order (slot 1 first)
+  results: [],      // rosterIds in drawn order: results[0] gets pick 1
+  spin: null,       // { pick, winner, rotation, segments, at } — drives the wheel on every screen
+  applied: false,   // true once results were written to the draft order
+};
+
+export const LOTTERY_SIZE = 4;
+export const LOTTERY_SPIN_MS = 7000;
+
+// Probability that each participant lands each pick, for a sequential draw
+// where the next pick is drawn from the remaining teams in proportion to
+// their odds. Returns matrix[participantIndex][pickIndex].
+export function lotteryProbabilities(odds) {
+  const n = odds.length;
+  const m = Array.from({ length: n }, () => Array(n).fill(0));
+  const walk = (remaining, pickIdx, prob) => {
+    if (remaining.length === 0) return;
+    const total = remaining.reduce((sum, i) => sum + Math.max(0, odds[i]), 0);
+    remaining.forEach(i => {
+      const w = total > 0 ? Math.max(0, odds[i]) / total : 1 / remaining.length;
+      if (w === 0) return;
+      m[i][pickIdx] += prob * w;
+      walk(remaining.filter(x => x !== i), pickIdx + 1, prob * w);
+    });
+  };
+  walk(Array.from({ length: n }, (_, i) => i), 0, 1);
+  return m;
+}
+
+function secureRandom() {
+  try {
+    const a = new Uint32Array(1);
+    window.crypto.getRandomValues(a);
+    return a[0] / 4294967296;
+  } catch {
+    return Math.random();
+  }
 }
 
 const EMPTY_DRAFT_STATE = {
@@ -509,6 +595,7 @@ const useStore = create((set, get) => ({
   // and pick the first player who hasn't already been drafted or kept.
   // Map of rosterId (number) → ordered array of player ID strings.
   draftQueues: {},
+  lottery: EMPTY_LOTTERY,
 
   setLeagueData: (teams, playerDB, tradedPicks) => {
     set({
@@ -547,7 +634,7 @@ const useStore = create((set, get) => ({
 
   hydrateFromSupabase: async () => {
     try {
-      const [r, k, sb, tr, md, ds, dq, smd] = await Promise.all([
+      const [r, k, sb, tr, md, ds, dq, smd, lt] = await Promise.all([
         supabase.from(TABLES.rankings).select('*'),
         supabase.from(TABLES.keepers).select('*'),
         supabase.from(TABLES.slotsBurned).select('*'),
@@ -556,6 +643,7 @@ const useStore = create((set, get) => ({
         supabase.from(TABLES.draftState).select('*').eq('id', 1).maybeSingle(),
         supabase.from(TABLES.draftQueues).select('*'),
         supabase.from(TABLES.savedMockDrafts).select('*').order('created_at', { ascending: false }),
+        supabase.from(TABLES.lottery).select('*').eq('id', 1).maybeSingle(),
       ]);
 
       const draftPositions = {};
@@ -633,7 +721,17 @@ const useStore = create((set, get) => ({
         list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
       );
 
-      set({ draftPositions, keepers, slotsBurned, trades, mockDrafts, savedMockDrafts, draftState, draftQueues, supabaseLoaded: true });
+      const lottery = lt?.data
+        ? {
+            odds: Array.isArray(lt.data.odds) && lt.data.odds.length === LOTTERY_SIZE ? lt.data.odds : EMPTY_LOTTERY.odds,
+            participants: lt.data.participants || [],
+            results: lt.data.results || [],
+            spin: lt.data.spin || null,
+            applied: !!lt.data.applied,
+          }
+        : EMPTY_LOTTERY;
+
+      set({ draftPositions, keepers, slotsBurned, trades, mockDrafts, savedMockDrafts, draftState, draftQueues, lottery, supabaseLoaded: true });
       get().rebuildAssets();
     } catch (e) {
       console.error('Supabase hydration failed:', e);
@@ -652,6 +750,7 @@ const useStore = create((set, get) => ({
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.savedMockDrafts }, () => get().hydrateFromSupabase())
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftState }, () => get().hydrateFromSupabase())
       .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.draftQueues }, () => get().hydrateFromSupabase())
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLES.lottery }, () => get().hydrateFromSupabase())
       .subscribe();
     return () => supabase.removeChannel(channel);
   },
@@ -699,7 +798,14 @@ const useStore = create((set, get) => ({
     await supabase.from(TABLES.rankings).upsert(rows);
   },
 
+  // Keepers are locked once the real (non-trial) draft has started.
+  keepersLocked: () => {
+    const ds = get().draftState;
+    return !!(ds?.startedAt && !ds?.isTrial);
+  },
+
   setKeepers: async (rosterId, playerIds) => {
+    if (get().keepersLocked()) return;
     // Bonus-locked players must always remain in the keepers list.
     const bonusIds = get().bonusPlayers[rosterId] || [];
     const merged = Array.from(new Set([...(playerIds || []), ...bonusIds]));
@@ -753,6 +859,9 @@ const useStore = create((set, get) => ({
       }
     }
 
+    const staleErrors = staleTradeErrors(get(), fromRosterId, toRosterId, fromAssets, toAssets);
+    if (staleErrors.length) return { success: false, errors: staleErrors };
+
     const fromTeam = get().teams.find(t => t.rosterId === fromRosterId);
     const toTeam = get().teams.find(t => t.rosterId === toRosterId);
     const trade = {
@@ -783,20 +892,30 @@ const useStore = create((set, get) => ({
     if (!trade) return;
 
     if (status === 'accepted') {
-      await get().executeTrade(tradeId);
-      return;
+      return get().executeTrade(tradeId);
     }
 
     set(s => ({
       trades: s.trades.map(t => t.id === tradeId ? { ...t, status } : t),
     }));
     await supabase.from(TABLES.trades).update({ status, updated_at: new Date().toISOString() }).eq('id', tradeId);
+    return { success: true };
   },
 
   executeTrade: async (tradeId) => {
     const state = get();
     const trade = state.trades.find(t => t.id === tradeId);
-    if (!trade) return;
+    if (!trade) return { success: false, errors: ['Trade not found'] };
+    if (trade.status !== 'pending') return { success: false, errors: [`This trade is already ${trade.status}`] };
+
+    // A pending trade can go stale (assets moved in another trade, or a pick
+    // was used in the draft). Cancel it instead of double-moving assets.
+    const stale = staleTradeErrors(state, trade.fromRosterId, trade.toRosterId, trade.fromAssets, trade.toAssets);
+    if (stale.length) {
+      set(s => ({ trades: s.trades.map(t => t.id === tradeId ? { ...t, status: 'cancelled' } : t) }));
+      await supabase.from(TABLES.trades).update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', tradeId);
+      return { success: false, errors: ['This trade is no longer valid and was cancelled.', ...stale] };
+    }
 
     // Update keepers: transfer players
     const newKeepers = { ...state.keepers };
@@ -858,6 +977,7 @@ const useStore = create((set, get) => ({
 
     // Schefter-style Discord alert (fire-and-forget)
     notifyDiscordTrade(trade, state.teams);
+    return { success: true };
   },
 
   saveMockDraft: async (rosterId, pinHash, picks) => {
@@ -1236,7 +1356,11 @@ const useStore = create((set, get) => ({
   // player is already gone, falls back to Best Player Available by
   // Sleeper's search_rank ADP. Either way the pick is tagged wasAuto so
   // the draft log shows it wasn't a manual selection.
-  autoPickBPA: async () => {
+  // `expectedPickIndex` (optional) makes the call a no-op if that pick was
+  // already made — used by the clock-expiry auto-pick so a late timer can
+  // never pick for the next team.
+  autoPickBPA: async (opts) => {
+    const expectedPickIndex = opts && typeof opts.expectedPickIndex === 'number' ? opts.expectedPickIndex : null;
     const { draftOrder, draftState, playerDB, keepers, teams, bonusPlayers, draftQueues } = get();
     // Use the projection so we auto-pick for the actual on-the-clock team,
     // not whoever happens to sit at picks.length in a draft order that has
@@ -1246,6 +1370,9 @@ const useStore = create((set, get) => ({
     );
     const slot = projection.find(s => s.status === 'pending');
     if (!slot) return { success: false, errors: ['Draft is over'] };
+    if (expectedPickIndex != null && slot.pickIndex !== expectedPickIndex) {
+      return { success: false, errors: ['That pick was already made'] };
+    }
     const takenIds = new Set([
       ...(draftState.picks || []).map(p => p.playerId),
       ...Object.values(keepers).flat(),
@@ -1315,6 +1442,111 @@ const useStore = create((set, get) => ({
     });
   },
 
+  // ---------- DRAFT LOTTERY ----------
+  //
+  // The four teams in draft slots 1-4 (worst four finishers) are drawn for
+  // picks 1-4. Every write goes to the single lottery row so the wheel spins
+  // in sync on every screen watching the stream.
+
+  _persistLottery: async (patch) => {
+    const next = { ...get().lottery, ...patch };
+    set({ lottery: next });
+    const { error } = await supabase.from(TABLES.lottery).upsert({
+      id: 1,
+      odds: next.odds,
+      participants: next.participants,
+      results: next.results,
+      spin: next.spin,
+      applied: next.applied,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) console.error('lottery upsert failed:', error);
+    return { success: !error, error };
+  },
+
+  setLotteryOdds: async (odds) => {
+    const clean = odds.map(n => Math.max(0, Math.round(Number(n) || 0)));
+    return get()._persistLottery({ odds: clean });
+  },
+
+  // Snapshot the teams currently in slots 1..4 as the lottery field.
+  startLottery: async () => {
+    const { draftPositions, lottery } = get();
+    const bySlot = {};
+    Object.entries(draftPositions).forEach(([rid, pos]) => { bySlot[pos] = Number(rid); });
+    const participants = [];
+    for (let slot = 1; slot <= LOTTERY_SIZE; slot++) {
+      if (!bySlot[slot]) return { success: false, error: `Draft slot ${slot} has no team yet. Set slots 1-${LOTTERY_SIZE} first.` };
+      participants.push(bySlot[slot]);
+    }
+    const total = lottery.odds.reduce((a, b) => a + b, 0);
+    if (total <= 0) return { success: false, error: 'Give at least one team a chance above 0%.' };
+    return get()._persistLottery({ participants, results: [], spin: null, applied: false });
+  },
+
+  // Draw the next pick. The winner is decided here (once, by the
+  // commissioner's screen) and broadcast with the exact wheel rotation.
+  spinLottery: async () => {
+    const { lottery } = get();
+    const { participants, results, odds } = lottery;
+    if (participants.length !== LOTTERY_SIZE) return { success: false, error: 'Start the lottery first.' };
+    if (results.length >= LOTTERY_SIZE) return { success: false, error: 'Every pick has been drawn.' };
+    if (lottery.spin && Date.now() - lottery.spin.at < LOTTERY_SPIN_MS) return { success: false, error: 'The wheel is still spinning.' };
+
+    const remaining = participants.filter(rid => !results.includes(rid));
+    const segments = remaining.map(rid => ({ rosterId: rid, weight: Math.max(0, odds[participants.indexOf(rid)]) }));
+    let total = segments.reduce((a, s) => a + s.weight, 0);
+    if (total <= 0) { segments.forEach(s => { s.weight = 1; }); total = segments.length; }
+
+    // Weighted draw
+    let r = secureRandom() * total;
+    let winnerIdx = segments.length - 1;
+    for (let i = 0; i < segments.length; i++) {
+      if (r < segments[i].weight) { winnerIdx = i; break; }
+      r -= segments[i].weight;
+    }
+    const winner = segments[winnerIdx].rosterId;
+
+    // Land the pointer (12 o'clock) somewhere inside the winner's wedge,
+    // away from the edges, after several full turns.
+    let start = 0;
+    for (let i = 0; i < winnerIdx; i++) start += (segments[i].weight / total) * 360;
+    const span = (segments[winnerIdx].weight / total) * 360;
+    const landAt = start + span * (0.2 + secureRandom() * 0.6);
+    const rotation = 360 * 7 + (360 - landAt);
+
+    const nextResults = [...results, winner];
+    // Last team standing takes the final lottery pick automatically.
+    const left = participants.filter(rid => !nextResults.includes(rid));
+    if (left.length === 1) nextResults.push(left[0]);
+
+    return get()._persistLottery({
+      results: nextResults,
+      spin: { pick: results.length + 1, winner, rotation, segments, at: Date.now() },
+    });
+  },
+
+  // Write the drawn order into draft slots 1..4.
+  applyLottery: async () => {
+    const { lottery, draftPositions } = get();
+    if (lottery.results.length !== LOTTERY_SIZE) return { success: false, error: 'Finish the draw first.' };
+    const next = { ...draftPositions };
+    lottery.results.forEach((rid, i) => { next[rid] = i + 1; });
+    await get().setAllDraftPositions(next);
+    return get()._persistLottery({ applied: true });
+  },
+
+  resetLottery: async () => get()._persistLottery({ participants: [], results: [], spin: null, applied: false }),
+
+  // Fill draft slots from Sleeper's final standings: worst record picks 1st.
+  // `teams` is already sorted best → worst (wins, then points).
+  setDraftPositionsFromStandings: async () => {
+    const { teams } = get();
+    const next = {};
+    teams.forEach((t, idx) => { next[t.rosterId] = teams.length - idx; });
+    await get().setAllDraftPositions(next);
+  },
+
   resetAll: async () => {
     await Promise.all([
       supabase.from(TABLES.rankings).delete().gte('roster_id', 0),
@@ -1337,3 +1569,6 @@ const useStore = create((set, get) => ({
 }));
 
 export default useStore;
+
+// Handy for poking at state from the browser console while developing.
+if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') window.__store = useStore;

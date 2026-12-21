@@ -1,356 +1,173 @@
-import React from "react";
-import useStore from "../store";
+import React from 'react';
+import useStore, { LOTTERY_SIZE, SEASON } from '../store';
+import { Page, Card, CardHeader, Button, Badge, TeamAvatar, EmptyState, toast, cx } from '../components/ui';
+import { TradeCard } from './TradePage';
 
-const POSITIONS = Array.from({ length: 12 }, (_, i) => i + 1);
+const ORDINAL = n => {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+};
 
-export default function CommissionerPage() {
+function Step({ done, title, detail, action }) {
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <span className={cx('flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-black', done ? 'bg-gold text-turf-900' : 'border-2 border-white/15 text-transparent')}>✓</span>
+      <div className="min-w-0 flex-1">
+        <div className={cx('text-[15px] font-semibold', done ? 'text-muted' : 'text-chalk')}>{title}</div>
+        {detail && <div className="text-xs text-dim">{detail}</div>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export default function CommissionerPage({ onNavigate }) {
   const {
-    teams,
-    draftPositions,
-    setDraftPosition,
-    trades,
-    updateTradeStatus,
-    getTeam,
-    keepers,
-    teamAssets,
+    teams, draftPositions, setDraftPosition, setDraftPositionsFromStandings, trades, updateTradeStatus,
+    keepers, getMaxKeeperSlots, lottery, draftState,
   } = useStore();
 
-  // Check if position is already taken by another team
-  const takenPositions = Object.entries(draftPositions).reduce(
-    (acc, [rid, pos]) => {
-      acc[pos] = Number(rid);
-      return acc;
-    },
-    {},
-  );
+  const bySlot = {};
+  Object.entries(draftPositions).forEach(([rid, pos]) => { bySlot[pos] = Number(rid); });
+  const teamById = id => teams.find(t => t.rosterId === id);
+  const assignedCount = teams.filter(t => draftPositions[t.rosterId]).length;
+  const unassigned = teams.filter(t => !draftPositions[t.rosterId]);
+  const pendingTrades = trades.filter(t => t.status === 'pending');
 
-  const handlePositionChange = (rosterId, position) => {
-    const pos = Number(position);
-    // If another team has this position, swap them
-    const conflictRosterId = takenPositions[pos];
-    if (conflictRosterId && conflictRosterId !== rosterId) {
-      const oldPos = draftPositions[rosterId];
-      if (oldPos) setDraftPosition(conflictRosterId, oldPos);
-    }
-    setDraftPosition(rosterId, pos);
+  const keeperStatus = teams.map(t => {
+    const max = getMaxKeeperSlots(t.rosterId);
+    const cap = max.offense + max.defense + (max.bonusOffense || 0) + (max.bonusDefense || 0);
+    return { team: t, count: (keepers[t.rosterId] || []).length, cap };
+  });
+  const keepersDone = keeperStatus.filter(k => k.count >= k.cap).length;
+
+  // Moving a team onto a taken slot swaps the two teams (store handles it).
+  const move = (rosterId, to) => {
+    if (to < 1 || to > 12) return;
+    setDraftPosition(rosterId, to);
+  };
+  const assignNext = rosterId => {
+    for (let s = 1; s <= 12; s++) if (!bySlot[s]) { setDraftPosition(rosterId, s); return; }
+  };
+  const fillFromStandings = async () => {
+    if (!window.confirm('Set all 12 draft slots from Sleeper’s regular-season standings? Worst record picks 1st.')) return;
+    await setDraftPositionsFromStandings();
+    toast('Draft order set from standings');
   };
 
-  const allAssigned = teams.every((t) => draftPositions[t.rosterId]);
-  const pendingTrades = trades.filter((t) => t.status === "pending");
-
-  const keeperCount = (rosterId) => (keepers[rosterId] || []).length;
-  const assetCount = (rosterId) => {
-    const a = teamAssets[rosterId];
-    if (!a) return { players: 0, picks: 0 };
-    return { players: a.players?.length || 0, picks: a.picks?.length || 0 };
+  const handleAction = async (trade, status) => {
+    if (status === 'accepted' && !window.confirm('Force this trade through?')) return;
+    const r = await updateTradeStatus(trade.id, status);
+    if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
+    else toast(status === 'accepted' ? 'Trade accepted' : 'Trade rejected');
   };
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1
-            className="text-2xl font-black text-white"
-            style={{
-              fontFamily: "'Big Shoulders Display', sans-serif",
-              letterSpacing: "0.05em",
-            }}
-          >
-            COMMISSIONER PANEL
-          </h1>
-          <p className="text-[#a3b8ab] text-sm mt-0.5">
-            Assign draft positions & manage the league
-          </p>
+    <Page title="Commish" subtitle={`Run the ${SEASON} offseason from here.`}>
+      {/* Checklist */}
+      <Card>
+        <CardHeader title="Offseason checklist" />
+        <div className="divide-y divide-white/[0.05] pb-1">
+          <Step done={assignedCount === 12} title="Set the draft order" detail={`${assignedCount} of 12 slots filled`} />
+          <Step
+            done={!!lottery?.applied}
+            title="Run the draft lottery"
+            detail={lottery?.applied ? 'Picks 1–4 locked in' : `Slots 1–${LOTTERY_SIZE} spin for the top picks`}
+            action={<Button size="sm" variant={lottery?.applied ? 'ghost' : 'secondary'} onClick={() => onNavigate?.('lottery')}>Open</Button>}
+          />
+          <Step done={keepersDone === teams.length} title="Managers set keepers" detail={`${keepersDone} of ${teams.length} teams full`} />
+          <Step
+            done={pendingTrades.length === 0}
+            title="Clear pending trades"
+            detail={pendingTrades.length ? `${pendingTrades.length} waiting` : 'Nothing waiting'}
+          />
+          <Step
+            done={!!draftState?.startedAt && !draftState?.isTrial}
+            title="Run the draft"
+            detail={draftState?.isActive ? 'Live now' : 'Open the Draft room on the big screen'}
+            action={<Button size="sm" variant="secondary" onClick={() => onNavigate?.('draftroom')}>Open</Button>}
+          />
         </div>
-        {allAssigned && (
-          <span className="px-3 py-1 bg-[#e3a83d]/10 text-[#e3a83d] text-xs font-semibold rounded-full border border-[#e3a83d]/20">
-            ✓ All positions assigned
-          </span>
-        )}
-      </div>
+      </Card>
 
-      {/* Draft Position Assignment */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
-          <h2 className="font-semibold text-white">
-            Draft Position Assignment
-          </h2>
-          <p className="text-xs text-[#a3b8ab]">
-            Position determines all 8 rounds (e.g. pos 3 = 1.03, 2.03...)
-          </p>
+      {/* Draft order */}
+      <Card>
+        <CardHeader title="Draft order" meta={`${assignedCount}/12`}>
+        </CardHeader>
+        <div className="flex flex-wrap gap-2 px-4 pb-3">
+          <Button size="sm" variant="sky" onClick={fillFromStandings}>Fill from Sleeper standings</Button>
+          <span className="self-center text-xs text-dim">Slot 1 picks first in all 14 rounds.</span>
         </div>
-        <div className="divide-y divide-[#284636]">
-          {teams.map((team, idx) => {
-            const assigned = draftPositions[team.rosterId];
-            const counts = assetCount(team.rosterId);
+        <div className="divide-y divide-white/[0.05]">
+          {Array.from({ length: 12 }, (_, i) => i + 1).map(slot => {
+            const rid = bySlot[slot];
+            const team = rid ? teamById(rid) : null;
             return (
-              <div
-                key={team.rosterId}
-                className="flex items-center gap-4 px-5 py-3 hover:bg-[#183026] transition-colors"
-              >
-                {/* Avatar */}
-                <div className="w-9 h-9 rounded-full bg-[#183026] border border-[#284636] flex items-center justify-center overflow-hidden shrink-0">
-                  {team.avatar ? (
-                    <img
-                      src={team.avatar}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-sm font-bold text-[#e3a83d]">
-                      {team.displayName[0]?.toUpperCase()}
-                    </span>
-                  )}
-                </div>
-
-                {/* Team info */}
-                <div className="flex-1 min-w-0">
-                  <div className="font-medium text-white text-sm truncate">
-                    {team.teamName}
-                  </div>
-                  <div className="text-xs text-[#a3b8ab]">
-                    {team.displayName} · {team.wins}W–{team.losses}L
-                  </div>
-                </div>
-
-                {/* Keeper status */}
-                <div className="text-xs text-center hidden sm:block">
-                  <div
-                    className={`font-semibold ${keeperCount(team.rosterId) > 0 ? "text-[#e3a83d]" : "text-[#6f8a7b]"}`}
-                  >
-                    {keeperCount(team.rosterId)}/6
-                  </div>
-                  <div className="text-[#6f8a7b]">keepers</div>
-                </div>
-
-                {/* Asset count */}
-                <div className="text-xs text-center hidden sm:block">
-                  <div
-                    className={`font-semibold ${counts.picks > 0 ? "text-[#7ec3ea]" : "text-[#6f8a7b]"}`}
-                  >
-                    {counts.picks}
-                  </div>
-                  <div className="text-[#6f8a7b]">picks</div>
-                </div>
-
-                {/* Draft position selector */}
-                <div className="shrink-0">
-                  <select
-                    value={assigned || ""}
-                    onChange={(e) =>
-                      handlePositionChange(team.rosterId, e.target.value)
-                    }
-                    className={`bg-[#183026] border rounded-lg px-3 py-1.5 text-sm focus:outline-none transition-colors appearance-none cursor-pointer ${
-                      assigned
-                        ? "border-[#e3a83d]/40 text-[#e3a83d]"
-                        : "border-[#284636] text-[#a3b8ab]"
-                    }`}
-                  >
-                    <option value="">-- Pick --</option>
-                    {POSITIONS.map((p) => (
-                      <option key={p} value={p}>
-                        Position {p}
-                        {takenPositions[p] &&
-                        takenPositions[p] !== team.rosterId
-                          ? " ⚠"
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Preview */}
-                {assigned && (
-                  <div className="text-xs text-[#a3b8ab] w-28 hidden md:block">
-                    1.{String(assigned).padStart(2, "0")}, 2.
-                    {String(assigned).padStart(2, "0")}...
-                  </div>
+              <div key={slot} className="flex min-h-[60px] items-center gap-3 px-4 py-2">
+                <span className="w-7 shrink-0 text-center font-display text-2xl font-black text-gold">{slot}</span>
+                {team ? (
+                  <>
+                    <TeamAvatar team={team} size={36} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[15px] font-semibold text-chalk">{team.teamName}</div>
+                      <div className="flex items-center gap-2 text-xs text-muted">
+                        {team.wins}–{team.losses} · finished {ORDINAL(13 - slot)}
+                        {slot <= LOTTERY_SIZE && <Badge tone="gold">Lottery</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <button aria-label={`Move ${team.teamName} up`} disabled={slot === 1} onClick={() => move(rid, slot - 1)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▲</button>
+                      <button aria-label={`Move ${team.teamName} down`} disabled={slot === 12} onClick={() => move(rid, slot + 1)} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▼</button>
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-sm text-dim">Open slot</span>
                 )}
               </div>
             );
           })}
         </div>
-      </div>
-
-      {/* Pending Trades */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#284636] flex items-center justify-between">
-          <h2 className="font-semibold text-white">Pending Trades</h2>
-          {pendingTrades.length > 0 && (
-            <span className="px-2 py-0.5 bg-yellow-400/10 text-yellow-400 text-xs font-bold rounded-full border border-yellow-400/20">
-              {pendingTrades.length} pending
-            </span>
-          )}
-        </div>
-        {pendingTrades.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[#6f8a7b] text-sm">
-            No pending trades
-          </div>
-        ) : (
-          <div className="divide-y divide-[#284636]">
-            {pendingTrades.map((trade) => {
-              const fromTeam = getTeam(trade.fromRosterId);
-              const toTeam = getTeam(trade.toRosterId);
-              return (
-                <div key={trade.id} className="px-5 py-4">
-                  <div className="flex items-start gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="text-xs font-semibold text-[#a3b8ab] uppercase tracking-wider">
-                          Trade Proposal
-                        </span>
-                        <span className="text-xs text-[#6f8a7b]">
-                          {new Date(trade.timestamp).toLocaleDateString()}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <div className="text-xs font-semibold text-[#e3a83d] mb-1">
-                            {fromTeam?.teamName} sends:
-                          </div>
-                          <div className="space-y-0.5">
-                            {trade.fromAssets.map((a) => (
-                              <div
-                                key={a.id}
-                                className="text-xs text-[#a3b8ab] flex items-center gap-1.5"
-                              >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full ${a.type === "pick" ? "bg-[#7ec3ea]" : "bg-[#e3a83d]"}`}
-                                />
-                                {a.type === "pick"
-                                  ? a.label
-                                  : `${a.name} (${a.position})`}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-semibold text-[#ff7a45] mb-1">
-                            {toTeam?.teamName} sends:
-                          </div>
-                          <div className="space-y-0.5">
-                            {trade.toAssets.map((a) => (
-                              <div
-                                key={a.id}
-                                className="text-xs text-[#a3b8ab] flex items-center gap-1.5"
-                              >
-                                <span
-                                  className={`w-1.5 h-1.5 rounded-full ${a.type === "pick" ? "bg-[#7ec3ea]" : "bg-[#e3a83d]"}`}
-                                />
-                                {a.type === "pick"
-                                  ? a.label
-                                  : `${a.name} (${a.position})`}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-2 shrink-0">
-                      <button
-                        onClick={() => updateTradeStatus(trade.id, "accepted")}
-                        className="px-4 py-1.5 bg-[#e3a83d] text-black text-xs font-semibold rounded-lg hover:bg-[#f0bd5a] transition-colors"
-                      >
-                        Force Accept
-                      </button>
-                      <button
-                        onClick={() => updateTradeStatus(trade.id, "rejected")}
-                        className="px-4 py-1.5 bg-red-500/10 text-red-400 border border-red-500/20 text-xs font-semibold rounded-lg hover:bg-red-500/20 transition-colors"
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+        {unassigned.length > 0 && (
+          <div className="border-t border-white/[0.06] px-4 py-3">
+            <div className="mb-2 text-xs font-bold text-muted">Not placed yet</div>
+            <div className="flex flex-wrap gap-2">
+              {unassigned.map(t => (
+                <button key={t.rosterId} onClick={() => assignNext(t.rosterId)} className="flex items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1 pr-3 text-sm font-semibold text-chalk active:bg-white/[0.12]">
+                  <TeamAvatar team={t} size={26} />
+                  {t.teamName}
+                  <span className="text-gold">+</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
+      </Card>
+
+      {/* Pending trades */}
+      <div className="space-y-3">
+        <h2 className="font-display text-2xl font-bold text-chalk">Pending trades</h2>
+        {pendingTrades.length === 0 ? (
+          <Card><EmptyState title="Nothing waiting" /></Card>
+        ) : pendingTrades.map(t => <TradeCard key={t.id} trade={t} teams={teams} isCommish onAction={handleAction} />)}
       </div>
 
-      {/* League Summary */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#284636]">
-          <h2 className="font-semibold text-white">League Asset Summary</h2>
+      {/* Keeper status */}
+      <Card>
+        <CardHeader title="Keepers by team" meta={`${keepersDone}/${teams.length} full`} />
+        <div className="divide-y divide-white/[0.05] pb-1">
+          {keeperStatus.map(({ team, count, cap }) => (
+            <div key={team.rosterId} className="flex items-center gap-3 px-4 py-2.5">
+              <TeamAvatar team={team} size={30} />
+              <div className="min-w-0 flex-1 truncate text-sm font-semibold text-chalk">{team.teamName}</div>
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/[0.08]">
+                <div className={cx('h-full rounded-full', count >= cap ? 'bg-gold' : 'bg-sky')} style={{ width: `${Math.min(100, (count / Math.max(cap, 1)) * 100)}%` }} />
+              </div>
+              <span className={cx('w-10 text-right text-sm font-bold tabular', count >= cap ? 'text-gold' : 'text-muted')}>{count}/{cap}</span>
+            </div>
+          ))}
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#284636]">
-                <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">
-                  Team
-                </th>
-                <th className="text-center px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">
-                  Draft Pos
-                </th>
-                <th className="text-center px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">
-                  Keepers
-                </th>
-                <th className="text-center px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">
-                  Picks
-                </th>
-                <th className="text-center px-3 py-3 text-xs font-semibold uppercase tracking-wider text-[#a3b8ab]">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#284636]">
-              {teams.map((team) => {
-                const pos = draftPositions[team.rosterId];
-                const kCount = keeperCount(team.rosterId);
-                const counts = assetCount(team.rosterId);
-                const ready = pos && kCount > 0;
-                return (
-                  <tr
-                    key={team.rosterId}
-                    className="hover:bg-[#183026] transition-colors"
-                  >
-                    <td className="px-5 py-3 font-medium text-white">
-                      {team.teamName}
-                    </td>
-                    <td className="px-3 py-3 text-center">
-                      {pos ? (
-                        <span className="text-[#e3a83d] font-bold">{pos}</span>
-                      ) : (
-                        <span className="text-[#6f8a7b]">—</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-center">
-                      <span
-                        className={kCount > 0 ? "text-white" : "text-[#6f8a7b]"}
-                      >
-                        {kCount}/6
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-center">
-                      <span
-                        className={
-                          counts.picks > 0 ? "text-[#7ec3ea]" : "text-[#6f8a7b]"
-                        }
-                      >
-                        {counts.picks}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-center">
-                      <span
-                        className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                          ready
-                            ? "bg-[#e3a83d]/10 text-[#e3a83d] border border-[#e3a83d]/20"
-                            : "bg-[#284636] text-[#a3b8ab]"
-                        }`}
-                      >
-                        {ready ? "Ready" : "Pending"}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+      </Card>
+    </Page>
   );
 }
-

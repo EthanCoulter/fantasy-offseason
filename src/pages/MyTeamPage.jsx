@@ -1,13 +1,36 @@
 import React from 'react';
 import useStore, { BASE_OFFENSE_KEEPERS, BASE_DEFENSE_KEEPERS, YEARS } from '../store';
-import { posPill, posBox } from '../utils/posColors';
+import { Card, CardHeader, Notice, PlayerRow, TeamAvatar, EmptyState, cx } from '../components/ui';
 
 // The draft year comes from the league season, not the calendar (the offseason
 // for the 2027 draft runs while it is still 2026 on the calendar).
 const YEAR = YEARS[0];
 
-export default function MyTeamPage() {
-  const { currentUser, teams, getAssets, draftPositions, trades, slotsBurned, getMaxKeeperSlots } = useStore();
+function PickChip({ pick, mine }) {
+  const traded = pick.originalRosterId !== mine;
+  return (
+    <div className={cx('flex h-14 min-w-[4.25rem] shrink-0 flex-col items-center justify-center rounded-xl border px-2', traded ? 'border-flag/30 bg-flag/[0.07]' : 'border-white/[0.07] bg-white/[0.04]')}>
+      <div className="font-display text-xl font-extrabold leading-none text-chalk">
+        {pick.position ? `${pick.round}.${String(pick.position).padStart(2, '0')}` : `R${pick.round}`}
+      </div>
+      <div className={cx('mt-0.5 text-[10px] font-semibold', traded ? 'text-flag' : 'text-dim')}>{traded ? 'via trade' : 'own'}</div>
+    </div>
+  );
+}
+
+function QuickCard({ onClick, value, label, tone = 'chalk', hint }) {
+  const tones = { chalk: 'text-chalk', gold: 'text-gold', sky: 'text-sky', flag: 'text-flag' };
+  return (
+    <button onClick={onClick} className="rounded-2xl border border-white/[0.06] bg-white/[0.035] p-3.5 text-left transition-colors hover:bg-white/[0.06] active:bg-white/[0.08]">
+      <div className={cx('font-display text-3xl font-extrabold leading-none', tones[tone])}>{value}</div>
+      <div className="mt-1.5 text-xs font-semibold text-muted">{label}</div>
+      {hint && <div className="mt-0.5 text-[11px] text-dim">{hint}</div>}
+    </button>
+  );
+}
+
+export default function MyTeamPage({ onNavigate }) {
+  const { currentUser, teams, getAssets, draftPositions, trades, slotsBurned, getMaxKeeperSlots, draftState, lottery } = useStore();
   const myRosterId = currentUser?.rosterId;
   const myTeam = teams.find(t => t.rosterId === myRosterId);
   const assets = getAssets(myRosterId);
@@ -15,187 +38,130 @@ export default function MyTeamPage() {
   const burned = slotsBurned[myRosterId] || { offense: 0, defense: 0 };
   const maxSlots = getMaxKeeperSlots(myRosterId);
 
-  const thisYearPicks = assets.picks?.filter(p => p.year === YEAR) || [];
-  const nextYearPicks = assets.picks?.filter(p => p.year === YEAR + 1) || [];
-  const completedTrades = trades.filter(
-    t => (t.fromRosterId === myRosterId || t.toRosterId === myRosterId) && t.status === 'accepted'
-  );
+  const byRoundSlot = (a, b) => a.round - b.round || (a.position || 0) - (b.position || 0);
+  const thisYearPicks = (assets.picks || []).filter(p => p.year === YEAR).sort(byRoundSlot);
+  const nextYearPicks = (assets.picks || []).filter(p => p.year === YEAR + 1).sort(byRoundSlot);
+  const completedTrades = trades
+    .filter(t => (t.fromRosterId === myRosterId || t.toRosterId === myRosterId) && t.status === 'accepted')
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const incoming = trades.filter(t => t.toRosterId === myRosterId && t.status === 'pending').length;
 
   if (!myTeam) return null;
 
+  const keeperCount = assets.players?.length || 0;
+  const keeperMax = (maxSlots.offense || 0) + (maxSlots.defense || 0) + (maxSlots.bonusOffense || 0) + (maxSlots.bonusDefense || 0);
+  const inLottery = draftPos && draftPos <= 4;
+  const lotteryLive = lottery?.participants?.includes(myRosterId) && !lottery?.applied;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3 sm:gap-4">
-        {myTeam.avatar ? (
-          <img src={myTeam.avatar} alt="" className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover border border-[#284636] shrink-0" />
-        ) : (
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#183026] border border-[#284636] flex items-center justify-center shrink-0">
-            <span className="text-xl sm:text-2xl font-black text-[#e3a83d]">{myTeam.displayName[0]?.toUpperCase()}</span>
-          </div>
-        )}
-        <div className="flex-1 min-w-0">
-          <h1 className="text-xl sm:text-2xl font-black text-white truncate" style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}>
-            {myTeam.teamName}
-          </h1>
-          <p className="text-[#a3b8ab] text-xs sm:text-sm truncate">{myTeam.displayName} · {myTeam.wins}W–{myTeam.losses}L</p>
+    <div className="space-y-5">
+      {/* Hero */}
+      <Card className="relative overflow-hidden p-5">
+        <div className="pointer-events-none absolute -right-6 -top-8 select-none font-display text-[9rem] font-black leading-none text-white/[0.04]" aria-hidden>
+          {draftPos || '—'}
         </div>
-        {draftPos && (
-          <div className="text-center shrink-0">
-            <div className="text-2xl sm:text-3xl font-black text-[#e3a83d] leading-none" style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}>{draftPos}</div>
-            <div className="text-[10px] sm:text-xs text-[#a3b8ab] uppercase tracking-wider">Draft Pos</div>
+        <div className="relative flex items-center gap-4">
+          <TeamAvatar team={myTeam} size={60} className="ring-2 ring-gold/40" />
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-3xl font-extrabold leading-none text-chalk">{myTeam.teamName}</h1>
+            <p className="mt-1 truncate text-sm text-muted">
+              {myTeam.displayName} <span className="text-dim">·</span> {myTeam.wins}–{myTeam.losses}
+            </p>
           </div>
-        )}
+        </div>
+        <div className="relative mt-5 flex items-end justify-between gap-4 border-t border-white/[0.06] pt-4">
+          <div>
+            <div className="text-xs font-semibold text-muted">{YEAR} draft slot</div>
+            <div className="font-display text-5xl font-black leading-none text-gold">{draftPos ? `#${draftPos}` : 'TBD'}</div>
+          </div>
+          {inLottery && (
+            <button onClick={() => onNavigate?.('lottery')} className="rounded-full bg-gold/15 px-3 py-1.5 text-xs font-bold text-gold">
+              {lotteryLive ? 'Lottery is live' : 'In the lottery'}
+            </button>
+          )}
+          {draftState?.isActive && (
+            <button onClick={() => onNavigate?.('draft')} className="rounded-full bg-red-500 px-3 py-1.5 text-xs font-bold text-white">
+              Draft is live
+            </button>
+          )}
+        </div>
+      </Card>
+
+      {/* Quick stats */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <QuickCard onClick={() => onNavigate?.('keepers')} value={`${keeperCount}/${keeperMax}`} label="Keepers" tone={keeperCount >= keeperMax ? 'gold' : 'chalk'} />
+        <QuickCard onClick={() => onNavigate?.('draft')} value={thisYearPicks.length} label={`${YEAR} picks`} tone="sky" />
+        <QuickCard onClick={() => onNavigate?.('trades')} value={incoming || completedTrades.length} label={incoming ? 'Offers waiting' : 'Trades made'} tone={incoming ? 'gold' : 'flag'} />
       </div>
 
       {(burned.offense > 0 || burned.defense > 0) && (
-        <div className="bg-[#ff7a45]/10 border border-[#ff7a45]/30 rounded-xl px-4 py-3">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-lg">🔥</span>
-            <span className="text-sm font-semibold text-[#ff7a45]">Burned Keeper Slots</span>
-          </div>
-          <div className="text-xs text-[#ff7a45]/80 ml-7">
-            {burned.offense > 0 && <span>−{burned.offense} offense (max now {maxSlots.offense}/{BASE_OFFENSE_KEEPERS})</span>}
-            {burned.offense > 0 && burned.defense > 0 && <span> · </span>}
-            {burned.defense > 0 && <span>−{burned.defense} defense (max now {maxSlots.defense}/{BASE_DEFENSE_KEEPERS})</span>}
-          </div>
-        </div>
+        <Notice tone="flag" title="Keeper slots used in trades">
+          {burned.offense > 0 && <>You can keep {maxSlots.offense} of {BASE_OFFENSE_KEEPERS} offensive players. </>}
+          {burned.defense > 0 && <>You can keep {maxSlots.defense} of {BASE_DEFENSE_KEEPERS} defenders.</>}
+        </Notice>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 text-center">
-          <div className="text-2xl font-black text-white">{assets.players?.length || 0}</div>
-          <div className="text-xs text-[#a3b8ab] uppercase tracking-wider mt-1">Keepers</div>
-        </div>
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 text-center">
-          <div className="text-2xl font-black text-[#7ec3ea]">{thisYearPicks.length}</div>
-          <div className="text-xs text-[#a3b8ab] uppercase tracking-wider mt-1">{YEAR} Picks</div>
-        </div>
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 text-center">
-          <div className="text-2xl font-black text-[#7ec3ea]">{nextYearPicks.length}</div>
-          <div className="text-xs text-[#a3b8ab] uppercase tracking-wider mt-1">{YEAR + 1} Picks</div>
-        </div>
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl p-4 text-center">
-          <div className="text-2xl font-black text-[#ff7a45]">{completedTrades.length}</div>
-          <div className="text-xs text-[#a3b8ab] uppercase tracking-wider mt-1">Trades</div>
-        </div>
-      </div>
-
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#284636]">
-          <h2 className="font-semibold text-white">Keeper Players</h2>
-        </div>
-        {!assets.players || assets.players.length === 0 ? (
-          <div className="px-5 py-8 text-center text-[#6f8a7b] text-sm">
-            No keepers selected yet — go to the Keepers tab
-          </div>
+      {/* Keepers */}
+      <Card>
+        <CardHeader title="Keepers" meta={`${keeperCount} of ${keeperMax}`} />
+        {keeperCount === 0 ? (
+          <EmptyState title="No keepers yet">Pick who you're keeping on the Keepers tab.</EmptyState>
         ) : (
-          <div className="divide-y divide-[#284636]">
+          <div className="divide-y divide-white/[0.05] pb-1">
             {assets.players.map(player => (
-              <div key={player.id} className={`flex items-center gap-3 sm:gap-4 px-4 sm:px-5 py-3 ${posBox(player.position)}`}>
-                <span className={`text-xs px-2 py-0.5 rounded border font-semibold w-10 text-center ${posPill(player.position)}`}>
-                  {player.position}
-                </span>
-                <div>
-                  <div className="text-sm font-medium text-white">{player.name}</div>
-                  {player.nflTeam && <div className="text-xs text-[#6f8a7b]">{player.nflTeam}</div>}
-                </div>
-              </div>
+              <PlayerRow key={player.id} player={player} />
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#284636] flex items-center justify-between">
-            <h2 className="font-semibold text-white">{YEAR} Draft Picks</h2>
-            <span className="text-xs text-[#7ec3ea] font-semibold">{thisYearPicks.length} picks</span>
-          </div>
-          {thisYearPicks.length === 0 ? (
-            <div className="px-5 py-6 text-center text-[#6f8a7b] text-sm">
-              {draftPos ? 'No picks (all traded away)' : 'Awaiting draft position assignment'}
-            </div>
+      {/* Picks */}
+      {[{ year: YEAR, picks: thisYearPicks }, { year: YEAR + 1, picks: nextYearPicks }].map(({ year, picks }) => (
+        <Card key={year}>
+          <CardHeader title={`${year} picks`} meta={`${picks.length} total`} />
+          {picks.length === 0 ? (
+            <div className="px-4 pb-4 text-sm text-dim">{year === YEAR && !draftPos ? 'Waiting on draft slots.' : 'No picks.'}</div>
           ) : (
-            <div className="divide-y divide-[#284636]">
-              {thisYearPicks.sort((a, b) => a.round - b.round).map(pick => (
-                <div key={pick.id} className="flex items-center gap-3 px-4 sm:px-5 py-2.5">
-                  <span className="text-xs px-2 py-0.5 rounded bg-[#7ec3ea]/10 text-[#7ec3ea] border border-[#7ec3ea]/20 font-semibold">
-                    R{pick.round}
-                  </span>
-                  <span className="text-sm text-white font-medium">{pick.label}</span>
-                  {pick.originalRosterId !== myRosterId && (
-                    <span className="text-xs text-[#ff7a45] ml-auto">via trade</span>
-                  )}
-                </div>
-              ))}
+            <div className="-mt-1 flex gap-2 overflow-x-auto px-4 pb-4 no-scrollbar">
+              {picks.map(p => <PickChip key={p.id} pick={p} mine={myRosterId} />)}
             </div>
           )}
-        </div>
+        </Card>
+      ))}
 
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-[#284636] flex items-center justify-between">
-            <h2 className="font-semibold text-white">{YEAR + 1} Draft Picks</h2>
-            <span className="text-xs text-[#7ec3ea] font-semibold">{nextYearPicks.length} picks</span>
-          </div>
-          {nextYearPicks.length === 0 ? (
-            <div className="px-5 py-6 text-center text-[#6f8a7b] text-sm">
-              {draftPos ? 'No picks (all traded away)' : 'Awaiting draft position assignment'}
-            </div>
-          ) : (
-            <div className="divide-y divide-[#284636]">
-              {nextYearPicks.sort((a, b) => a.round - b.round).map(pick => (
-                <div key={pick.id} className="flex items-center gap-3 px-4 sm:px-5 py-2.5">
-                  <span className="text-xs px-2 py-0.5 rounded bg-[#7ec3ea]/10 text-[#7ec3ea] border border-[#7ec3ea]/20 font-semibold">
-                    R{pick.round}
-                  </span>
-                  <span className="text-sm text-white font-medium">{pick.label}</span>
-                  {pick.originalRosterId !== myRosterId && (
-                    <span className="text-xs text-[#ff7a45] ml-auto">via trade</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
+      {/* Trade history */}
       {completedTrades.length > 0 && (
-        <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#284636]">
-            <h2 className="font-semibold text-white">Trade History</h2>
-          </div>
-          <div className="divide-y divide-[#284636]">
+        <Card>
+          <CardHeader title="Your trades" meta={completedTrades.length} />
+          <div className="divide-y divide-white/[0.05]">
             {completedTrades.map(trade => {
-              const other = teams.find(t =>
-                t.rosterId === (trade.fromRosterId === myRosterId ? trade.toRosterId : trade.fromRosterId)
-              );
-              const sentAssets = trade.fromRosterId === myRosterId ? trade.fromAssets : trade.toAssets;
-              const receivedAssets = trade.fromRosterId === myRosterId ? trade.toAssets : trade.fromAssets;
+              const iSent = trade.fromRosterId === myRosterId;
+              const other = teams.find(t => t.rosterId === (iSent ? trade.toRosterId : trade.fromRosterId));
+              const sent = iSent ? trade.fromAssets : trade.toAssets;
+              const got = iSent ? trade.toAssets : trade.fromAssets;
+              const fmt = a => (a.type === 'pick' ? a.label : `${a.name} (${a.position})`);
               return (
-                <div key={trade.id} className="px-5 py-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-xs font-semibold text-[#e3a83d]">w/ {other?.teamName}</span>
-                    <span className="text-xs text-[#6f8a7b]">{new Date(trade.timestamp).toLocaleDateString()}</span>
+                <div key={trade.id} className="px-4 py-3">
+                  <div className="mb-2 flex items-center gap-2">
+                    <TeamAvatar team={other} size={22} />
+                    <span className="text-sm font-semibold text-chalk">{other?.teamName}</span>
+                    <span className="ml-auto text-xs text-dim">{new Date(trade.timestamp).toLocaleDateString()}</span>
                   </div>
-                  <div className="grid grid-cols-2 gap-4 text-xs">
+                  <div className="grid grid-cols-2 gap-3 text-[13px]">
                     <div>
-                      <div className="text-[#a3b8ab] mb-1">You sent:</div>
-                      {sentAssets.map(a => (
-                        <div key={a.id} className="text-red-400">{a.type === 'pick' ? a.label : `${a.name} (${a.position})`}</div>
-                      ))}
+                      <div className="mb-0.5 text-[11px] font-semibold text-dim">Sent</div>
+                      {sent.map(a => <div key={a.id} className="text-red-300">{fmt(a)}</div>)}
                     </div>
                     <div>
-                      <div className="text-[#a3b8ab] mb-1">You received:</div>
-                      {receivedAssets.map(a => (
-                        <div key={a.id} className="text-[#e3a83d]">{a.type === 'pick' ? a.label : `${a.name} (${a.position})`}</div>
-                      ))}
+                      <div className="mb-0.5 text-[11px] font-semibold text-dim">Got</div>
+                      {got.map(a => <div key={a.id} className="text-emerald-300">{fmt(a)}</div>)}
                     </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

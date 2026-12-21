@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../store';
-import { posPill, posBox } from '../utils/posColors';
+import { Page, Card, CardHeader, Button, SearchInput, PosFilter, PlayerAvatar, PosChip, EmptyState, toast } from '../components/ui';
 import PinScreen from '../components/PinScreen';
 import { hashPin } from '../utils/pinHash';
 
@@ -158,264 +158,111 @@ export default function DraftQueuePage() {
   };
 
   if (!myRosterId) {
-    return (
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl px-5 py-12 text-center text-[#a3b8ab]">
-        Log in as a manager to build your draft queue.
-      </div>
-    );
+    return <Card><EmptyState title="Managers only">Log in as a manager to build your draft queue.</EmptyState></Card>;
   }
 
-  // Gate the queue behind the same PIN that protects the mock draft
-  // board. Reusing one PIN per manager keeps things simple — if they
-  // set it on Mock Draft already, they don't get prompted twice; if
-  // they haven't, creating one here lights up both surfaces.
+  // One PIN per manager, shared with the Mock Draft board.
   if (!unlocked) {
     return (
-      <div className="space-y-6">
-        <div>
-          <h1
-            className="text-xl sm:text-2xl font-black text-white"
-            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
-          >
-            DRAFT QUEUE
-          </h1>
-          <p className="text-[#a3b8ab] text-sm">Private · PIN-protected</p>
-        </div>
+      <Page title="Draft queue" subtitle="Private to you. Protected by your PIN.">
         <PinScreen
           mode={existingPinHash ? 'unlock' : 'create'}
           onSubmit={existingPinHash ? handleUnlock : handleCreatePin}
           error={pinError}
-          title={existingPinHash ? 'Unlock Draft Queue' : 'Create Your Manager PIN'}
+          title={existingPinHash ? 'Unlock your queue' : 'Create your PIN'}
           description={existingPinHash
-            ? 'Enter the same PIN you use for your Mock Draft board to access your private queue.'
-            : 'Set a PIN to keep your draft queue private. The same PIN will also unlock your Mock Draft board.'}
+            ? 'Use the same PIN as your Mock Draft board.'
+            : 'This PIN keeps your queue private. It also unlocks your Mock Draft board.'}
         />
-      </div>
+      </Page>
     );
   }
 
+  const nextName = nextAutoPick
+    ? nextAutoPick.player.full_name || `${nextAutoPick.player.first_name || ''} ${nextAutoPick.player.last_name || ''}`.trim()
+    : null;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between flex-wrap gap-3">
-        <div className="min-w-0 flex-1">
-          <h1
-            className="text-xl sm:text-2xl font-black text-white"
-            style={{ fontFamily: "'Big Shoulders Display', sans-serif", letterSpacing: '0.05em' }}
-          >
-            DRAFT QUEUE
-          </h1>
-          <p className="text-[#a3b8ab] text-xs sm:text-sm">
-            {myTeam?.teamName} · Rank the players you want. If the clock runs out on your pick,
-            we'll grab the first one still available.
-          </p>
-        </div>
-        <button
-          onClick={() => { setUnlocked(false); setPinError(''); }}
-          className="px-3 py-1.5 text-xs text-[#a3b8ab] hover:text-white border border-[#284636] rounded-xl"
-        >🔒 Lock</button>
-      </div>
-
-      {/* How-it-works card */}
-      <div className="bg-[#7ec3ea]/10 border border-[#7ec3ea]/30 rounded-2xl px-4 py-3 text-xs text-[#7ec3ea]">
-        <div className="font-semibold mb-1">🤖 Auto-pick fallback</div>
-        <div className="text-[#7ec3ea]/80">
-          Your queue is private to your team. When your pick clock hits zero we walk the
-          list top-to-bottom and take the first available player. Players who get drafted
-          or kept by anyone are removed from your queue automatically, so your top entry
-          is always the one you'd actually get.
-        </div>
-      </div>
-
-      {/* Next auto-pick preview */}
-      <div
-        className={`rounded-2xl border p-4 ${
-          nextAutoPick
-            ? 'bg-[#e3a83d]/10 border-[#e3a83d]/40'
-            : 'bg-[#183026] border-[#284636]'
-        }`}
-      >
-        <div className="text-[10px] uppercase tracking-widest text-[#a3b8ab] mb-1">
-          If your clock hit zero right now we'd pick
-        </div>
+    <Page
+      title="Draft queue"
+      subtitle="If your clock runs out, you get the first player here who's still available."
+      actions={<Button size="sm" variant="ghost" onClick={() => { setUnlocked(false); setPinError(''); }}>Lock</Button>}
+    >
+      {/* Auto-pick preview */}
+      <Card className="flex items-center gap-3 p-4">
         {nextAutoPick ? (
-          <div className="flex items-center gap-3">
-            <span
-              className={`text-xs font-bold px-2 py-0.5 rounded border ${posPill(
-                nextAutoPick.player.position
-              )}`}
-            >
-              {nextAutoPick.player.position}
-            </span>
-            <span
-              className="text-lg font-black text-white"
-              style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}
-            >
-              {nextAutoPick.player.full_name ||
-                `${nextAutoPick.player.first_name || ''} ${nextAutoPick.player.last_name || ''}`.trim()}
-            </span>
-            <span className="text-xs text-[#a3b8ab]">
-              {nextAutoPick.player.team || 'FA'}
-            </span>
-          </div>
+          <>
+            <PlayerAvatar playerId={nextAutoPick.id} name={nextName} size={52} className="ring-2 ring-gold" />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-bold text-gold">Auto-pick right now</div>
+              <div className="truncate font-display text-2xl font-extrabold leading-tight text-chalk">{nextName}</div>
+              <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={nextAutoPick.player.position} className="h-5 text-[10px]" />{nextAutoPick.player.team || 'FA'}</div>
+            </div>
+          </>
         ) : (
-          <div className="text-sm text-[#a3b8ab]">
-            {myQueue.length === 0
-              ? 'Your queue is empty — we\'d fall back to Best Player Available by ADP.'
-              : 'Every player in your queue is already taken — we\'d fall back to Best Player Available by ADP.'}
+          <div className="text-sm text-muted">
+            {myQueue.length === 0 ? 'Your queue is empty, so auto-pick takes the best player by ADP.' : 'Everyone in your queue is gone, so auto-pick takes the best player by ADP.'}
           </div>
         )}
-      </div>
+      </Card>
 
       {/* Queue */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#284636] flex items-center justify-between">
-          <div>
-            <h2 className="text-sm font-semibold text-white">Your Queue</h2>
-            <div className="text-[10px] text-[#6f8a7b]">
-              {myQueue.length} player{myQueue.length === 1 ? '' : 's'} queued
-            </div>
-          </div>
-          {myQueue.length > 0 && (
-            <button
-              onClick={handleClear}
-              className="px-3 py-1.5 text-[11px] font-semibold text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-red-400 hover:border-red-400/40"
-            >
-              Clear All
-            </button>
-          )}
-        </div>
-        <div className="divide-y divide-[#284636] max-h-[420px] overflow-y-auto">
-          {myQueue.length === 0 ? (
-            <div className="px-5 py-10 text-center text-[#6f8a7b] text-sm">
-              Your queue is empty. Add players below to set your auto-pick priority.
-            </div>
-          ) : (
-            myQueue.map((pid, i) => {
+      <Card>
+        <CardHeader title={`${myTeam?.teamName ? 'Your' : 'Your'} queue`} meta={`${myQueue.length} player${myQueue.length === 1 ? '' : 's'}`}>
+          {myQueue.length > 0 && <Button size="sm" variant="ghost" onClick={handleClear}>Clear</Button>}
+        </CardHeader>
+        {myQueue.length === 0 ? (
+          <EmptyState title="Nothing queued">Add players below, best first.</EmptyState>
+        ) : (
+          <div className="divide-y divide-white/[0.05] pb-1">
+            {myQueue.map((pid, i) => {
               const p = playerDB?.[pid];
-              const name = p
-                ? p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim()
-                : `Unknown (${pid})`;
-              const position = p?.position || 'UNK';
-              const team = p?.team || 'FA';
-
+              const name = p ? p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() : `Unknown (${pid})`;
               return (
-                <div
-                  key={pid}
-                  className={`flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2.5 ${posBox(position)}`}
-                >
-                  <span
-                    className="text-xs font-bold text-[#e3a83d] w-6 text-center shrink-0"
-                    style={{ fontFamily: "'Big Shoulders Display', sans-serif" }}
-                  >
-                    #{i + 1}
-                  </span>
-                  <div className="flex flex-col gap-0.5 shrink-0">
-                    <button
-                      onClick={() => handleUp(i)}
-                      disabled={i === 0}
-                      className="px-1.5 py-0.5 text-[10px] bg-[#183026] border border-[#284636] rounded text-[#a3b8ab] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed"
-                      aria-label="Move up"
-                    >
-                      ▲
-                    </button>
-                    <button
-                      onClick={() => handleDown(i)}
-                      disabled={i === myQueue.length - 1}
-                      className="px-1.5 py-0.5 text-[10px] bg-[#183026] border border-[#284636] rounded text-[#a3b8ab] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed"
-                      aria-label="Move down"
-                    >
-                      ▼
-                    </button>
+                <div key={pid} className="flex min-h-[60px] items-center gap-2.5 px-4 py-2">
+                  <span className="w-6 shrink-0 text-center font-display text-lg font-black text-gold">{i + 1}</span>
+                  <PlayerAvatar playerId={pid} name={name} size={38} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-semibold text-chalk">{name}</div>
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={p?.position} className="h-5 min-w-[2rem] text-[10px]" />{p?.team || 'FA'}</div>
                   </div>
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-10 text-center shrink-0 ${posPill(
-                      position
-                    )}`}
-                  >
-                    {position}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-white truncate">{name}</div>
-                    <div className="text-[10px] text-[#a3b8ab]">{team}</div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button onClick={() => handleUp(i)} disabled={i === 0} aria-label={`Move ${name} up`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▲</button>
+                    <button onClick={() => handleDown(i)} disabled={i === myQueue.length - 1} aria-label={`Move ${name} down`} className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.06] text-muted active:bg-white/[0.12] disabled:opacity-25">▼</button>
+                    <button onClick={() => handleRemove(pid)} aria-label={`Remove ${name}`} className="flex h-9 w-9 items-center justify-center rounded-lg text-lg text-dim hover:text-red-300">×</button>
                   </div>
-                  <button
-                    onClick={() => handleRemove(pid)}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-red-400 hover:border-red-400/40 shrink-0"
-                  >
-                    Remove
-                  </button>
                 </div>
               );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* Search + add */}
-      <div className="bg-[#11231a] border border-[#284636] rounded-2xl overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#284636] space-y-2">
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search players to add..."
-              className="flex-1 bg-[#0c1a13] border border-[#284636] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e3a83d] transition-colors"
-            />
-            <span className="text-xs text-[#a3b8ab] whitespace-nowrap">
-              {searchResults.length} result{searchResults.length === 1 ? '' : 's'}
-            </span>
+            })}
           </div>
-          <div className="flex gap-1.5 flex-wrap">
-            {['ALL', 'QB', 'RB', 'WR', 'TE', 'K', 'DL', 'LB', 'DB'].map(p => (
-              <button
-                key={p}
-                onClick={() => setPosFilter(p)}
-                className={`px-2.5 py-1 rounded text-[11px] font-semibold ${
-                  posFilter === p ? 'bg-[#e3a83d] text-black' : 'bg-[#183026] text-[#a3b8ab]'
-                }`}
-              >
-                {p}
+        )}
+      </Card>
+
+      {/* Add players */}
+      <Card>
+        <CardHeader title="Add players" meta={`${searchResults.length} shown`} />
+        <div className="space-y-3 px-4 pb-2">
+          <SearchInput value={search} onChange={setSearch} />
+          <PosFilter value={posFilter} onChange={setPosFilter} />
+        </div>
+        {searchResults.length === 0 ? (
+          <EmptyState title={Object.keys(playerDB || {}).length === 0 ? 'Loading players…' : 'No matches'} />
+        ) : (
+          <div className="divide-y divide-white/[0.05]">
+            {searchResults.map(p => (
+              <button key={p.id} onClick={() => { handleAdd(p.id); toast(`Queued ${p.name}`); }} className="flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left active:bg-white/[0.06]">
+                <span className="w-8 shrink-0 text-right font-display text-sm font-bold text-dim">{p.adp || '–'}</span>
+                <PlayerAvatar playerId={p.id} name={p.name} size={38} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[15px] font-semibold text-chalk">{p.name}</div>
+                  <div className="mt-0.5 flex items-center gap-2 text-xs text-muted"><PosChip pos={p.position} className="h-5 min-w-[2rem] text-[10px]" />{p.team || 'FA'}</div>
+                </div>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/15 text-xl font-bold text-gold">+</span>
               </button>
             ))}
           </div>
-        </div>
-        <div className="max-h-[480px] overflow-y-auto divide-y divide-[#284636]">
-          {searchResults.length === 0 ? (
-            <div className="px-5 py-6 text-center text-[#6f8a7b] text-sm">
-              {Object.keys(playerDB || {}).length === 0
-                ? 'Loading player data…'
-                : 'No players match your search.'}
-            </div>
-          ) : (
-            searchResults.map(p => (
-              <button
-                key={p.id}
-                onClick={() => handleAdd(p.id)}
-                className={`w-full px-4 py-2.5 flex items-center gap-3 text-left transition-colors border ${posBox(p.position)} hover:brightness-125 cursor-pointer`}
-              >
-                <span className="text-[10px] font-bold text-[#6f8a7b] w-10 text-right shrink-0">
-                  #{p.adp || '—'}
-                </span>
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded border w-10 text-center shrink-0 ${posPill(
-                    p.position
-                  )}`}
-                >
-                  {p.position}
-                </span>
-                <span className="flex-1 text-sm text-white truncate">{p.name}</span>
-                <span className="text-xs text-[#a3b8ab] w-10 text-right shrink-0">
-                  {p.team || 'FA'}
-                </span>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded shrink-0 bg-[#e3a83d]/20 text-[#e3a83d]">
-                  + ADD
-                </span>
-              </button>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+        )}
+      </Card>
+    </Page>
   );
 }

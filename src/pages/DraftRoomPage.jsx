@@ -169,6 +169,28 @@ export default function DraftRoomPage() {
     resetPickClock,
   ]);
 
+  // When the clock hits zero, pick for the team on the clock: their queue
+  // first, then best available by ADP. Only this commissioner screen does it,
+  // once per clock (keyed on pick + clock start), after a short grace period.
+  const [autoOnExpire, setAutoOnExpire] = useState(() => {
+    try { return localStorage.getItem('autoPickOnExpire') !== 'off'; } catch { return true; }
+  });
+  const toggleAutoOnExpire = () => {
+    setAutoOnExpire(v => {
+      try { localStorage.setItem('autoPickOnExpire', v ? 'off' : 'on'); } catch {}
+      return !v;
+    });
+  };
+  const autoFiredRef = useRef(null);
+  useEffect(() => {
+    if (!isCommish || !autoOnExpire || !timerExpired || !currentSlot || !draftState.currentPickStartTime) return;
+    const key = `${currentSlot.pickIndex}_${draftState.currentPickStartTime}`;
+    if (autoFiredRef.current === key) return;
+    autoFiredRef.current = key;
+    const expected = currentSlot.pickIndex;
+    setTimeout(() => { autoPickBPA({ expectedPickIndex: expected }); }, 1500);
+  }, [isCommish, autoOnExpire, timerExpired, currentSlot, draftState.currentPickStartTime, autoPickBPA]);
+
   // Players already off the board (drafted or kept) — excluded from picker
   const takenIds = useMemo(() => {
     const s = new Set();
@@ -446,9 +468,15 @@ export default function DraftRoomPage() {
 
           <div className="px-5 pb-4 flex flex-wrap gap-2">
             <button
-              onClick={autoPickBPA}
+              onClick={() => autoPickBPA()}
               className="px-3 py-1.5 text-xs font-semibold bg-[#e3a83d]/20 text-[#e3a83d] border border-[#e3a83d]/40 rounded-lg hover:bg-[#e3a83d]/30"
-            >⚡ Auto-pick (BPA)</button>
+            >Auto-pick now</button>
+            <button
+              onClick={toggleAutoOnExpire}
+              aria-pressed={autoOnExpire}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border ${autoOnExpire ? 'bg-[#7ec3ea]/15 text-[#7ec3ea] border-[#7ec3ea]/40' : 'bg-[#183026] text-[#a3b8ab] border-[#284636]'}`}
+              title="When the clock hits 0:00, pick from that team's queue, then best available"
+            >Auto-pick at 0:00: {autoOnExpire ? 'On' : 'Off'}</button>
             <button
               onClick={resetPickClock}
               className="px-3 py-1.5 text-xs font-semibold bg-[#183026] text-[#a3b8ab] border border-[#284636] rounded-lg hover:text-white"
