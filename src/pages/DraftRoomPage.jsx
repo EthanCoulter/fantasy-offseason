@@ -125,8 +125,12 @@ export default function DraftRoomPage() {
 
   const handleToggleTrial = async () => {
     // Flip the trial flag. If draft is mid-progress, warn.
-    if ((draftState.picks || []).length > 0 && !await ask('Switching trial mode will re-label existing picks. Continue?')) return;
-    await setDraftMode(draftState.isActive, !draftState.isTrial);
+    const question = draftState.isTrial
+      ? 'Make this the real draft?\n\nPicks made so far become real. Trial trades are undone.'
+      : 'Switch to trial mode?\n\nPicks made so far become trial picks.';
+    if (draftState.startedAt && !await ask(question)) return;
+    const r = await setDraftMode(draftState.isActive, !draftState.isTrial);
+    if (!r?.success) toast(r?.errors?.[0] || 'That didn’t save. Try again.', 'red');
   };
 
   const handleTestWebhook = async () => {
@@ -196,7 +200,8 @@ export default function DraftRoomPage() {
 
   const handleResetConfirmed = async () => {
     setConfirmingReset(false);
-    await resetDraft();
+    const r = await resetDraft();
+    if (!r?.success) toast(r?.errors?.[0] || 'The draft wasn’t reset. Try again.', 'red');
   };
 
   if (!isCommish) {
@@ -288,7 +293,7 @@ export default function DraftRoomPage() {
       {confirmingReset && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-line border-l-[3px] border-l-signal bg-ink-800 p-4">
           <div className="text-sm text-chalk">
-            Wipe every draft pick? {draftState.isTrial ? 'Trial picks will be cleared.' : 'Real picks will be permanently removed.'}
+            Wipe every draft pick? {draftState.isTrial ? 'Trial picks and trades will be cleared.' : 'Real picks will be permanently removed.'}
           </div>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => setConfirmingReset(false)}>Cancel</Button>

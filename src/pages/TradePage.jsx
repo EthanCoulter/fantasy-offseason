@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import useStore, { validateTrade, calculateSlotImpact, isPickUsed, YEARS } from '../store';
+import { isTrialDraft, acceptNote } from '../utils/trialTrades';
 import { Page, Card, Button, Badge, Notice, Segmented, Sheet, PosChip, PlayerAvatar, TeamAvatar, EmptyState, toast, cx, ask } from '../components/ui';
 
 const pickName = p => (p.position ? `${p.year} ${p.round}.${String(p.position).padStart(2, '0')}` : `${p.year} Round ${p.round}`);
@@ -102,7 +103,7 @@ export function TradeCard({ trade, teams, myRosterId, onAction, onCounter, isCom
   return (
     <Card className={cx('p-4', incoming && 'ring-1 ring-cash/40')}>
       <div className="mb-3 flex items-center justify-between gap-2">
-        <Badge tone={tones[trade.status]}>{incoming ? 'Offer for you' : trade.status}</Badge>
+        <Badge tone={tones[trade.status]}>{incoming ? 'Offer for you' : trade.trial ? 'trial trade' : trade.status}</Badge>
         <span className="text-xs text-dim">{new Date(trade.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>
       </div>
       <div className="space-y-3">
@@ -201,6 +202,9 @@ export function TradeBuilder({ onSent, inSheet, counterTo }) {
 
   return (
         <div className="space-y-4">
+          {isTrialDraft(draftState) && (
+            <Notice tone="sky" title="Trial draft">Trades made now are practice. They’re undone when the trial is reset.</Notice>
+          )}
           {/* Team picker */}
           {!counterTo && <div>
             <div className="mb-2 text-sm font-bold text-chalk">Trade with</div>
@@ -322,7 +326,7 @@ export function CounterSheet({ trade, onClose }) {
 }
 
 export default function TradePage() {
-  const { currentUser, teams, trades, updateTradeStatus } = useStore();
+  const { currentUser, teams, trades, updateTradeStatus, draftState } = useStore();
   const isCommish = !!currentUser?.isCommissioner;
   const myRosterId = currentUser?.rosterId;
 
@@ -331,7 +335,7 @@ export default function TradePage() {
 
   const handleAction = async (trade, status) => {
     const verbs = { accepted: 'Accept', rejected: 'Decline', cancelled: 'Withdraw' };
-    if (status === 'accepted' && !await ask(`${verbs[status]} this trade? Players and picks move right away.`)) return;
+    if (status === 'accepted' && !await ask(`${verbs[status]} this trade?\n\n${acceptNote(draftState)}`, { danger: false })) return;
     const r = await updateTradeStatus(trade.id, status);
     if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
     else toast(status === 'accepted' ? 'Trade done' : status === 'rejected' ? 'Trade declined' : 'Offer withdrawn');

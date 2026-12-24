@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { supabase, TABLES } from './utils/supabase';
 import { fetchMemePicks } from './utils/memePicks';
 import { draftRank } from './utils/draftRank';
+import { isTrialDraft, settleTrialTrades, withTrialTrades } from './utils/trialTrades';
 import { EMPTY_TIMEOUTS, TRADE_TIMEOUT_SECONDS, timeoutsLeft, pauseMsLeft, pausedMs, hasPendingOffer } from './utils/tradeTimeouts';
 
 import { SEASON, LEAGUE_ID, LEAGUE_NAME } from './season';
@@ -490,6 +491,22 @@ function staleTradeErrors(state, fromRosterId, toRosterId, fromAssets, toAssets)
   };
   check(fromAssets || [], fromRosterId);
   check(toAssets || [], toRosterId);
+
+  // A full team can't trade a leftover pick for one more player.
+  const playerCount = assets => (assets || []).filter(a => a.type === 'player').length;
+  const checkRoom = (rosterId, sent, received) => {
+    const gain = playerCount(received) - playerCount(sent);
+    if (gain <= 0) return;
+    const kept = new Set([...(state.keepers[rosterId] || []), ...(state.bonusPlayers?.[rosterId] || [])]).size;
+    const drafted = (state.draftState?.picks || []).filter(p => p.rosterId === rosterId).length;
+    const total = kept + drafted + gain;
+    if (total > ROSTER_SIZE_LIMIT) {
+      const name = state.teams.find(t => t.rosterId === rosterId)?.teamName || 'That team';
+      errors.push(`${name} would have ${total} players. The limit is ${ROSTER_SIZE_LIMIT}.`);
+    }
+  };
+  checkRoom(fromRosterId, fromAssets, toAssets);
+  checkRoom(toRosterId, toAssets, fromAssets);
   return errors;
 }
 
@@ -630,6 +647,10 @@ const useStore = create((set, get) => ({
 
   currentUser: loadUser(),
   draftPositions: {},
+  // What's in the database. `keepers` and `slotsBurned` are these plus any
+  // trial trades (see utils/trialTrades.js), and are what screens should read.
+  savedKeepers: {},
+  savedSlotsBurned: {},
   keepers: {},
   slotsBurned: {},
   bonusPlayers: {},
@@ -694,11 +715,14 @@ const useStore = create((set, get) => ({
     // and keepers UI all see the same post-draft team shapes.
     const teams = applyDraftPicksToTeams(baseTeams, state.draftState);
 
-    const ownership = buildOwnership(teams, state.tradedPicks, state.trades);
-    const bonusPlayers = deriveBonusPlayers(teams, state.trades);
+    const trades = settleTrialTrades(state.trades, state.draftState);
+    const { keepers, slotsBurned } = withTrialTrades(state.savedKeepers, state.savedSlotsBurned, trades);
+
+    const ownership = buildOwnership(teams, state.tradedPicks, trades);
+    const bonusPlayers = deriveBonusPlayers(teams, trades);
 
     // Auto-include bonus players in each roster's keepers list (they are locked).
-    const mergedKeepers = { ...state.keepers };
+    const mergedKeepers = { ...keepers };
     Object.entries(bonusPlayers).forEach(([rid, ids]) => {
       const current = new Set(mergedKeepers[rid] || []);
       (ids || []).forEach(id => current.add(id));
@@ -707,7 +731,7 @@ const useStore = create((set, get) => ({
 
     const teamAssets = computeTeamAssets(teams, state.draftPositions, mergedKeepers, state.playerDB, ownership);
     const draftOrder = computeDraftOrder(teams, teamAssets, state.draftPositions);
-    set({ teams, bonusPlayers, teamAssets, draftOrder });
+    set({ teams, trades, keepers, slotsBurned, bonusPlayers, teamAssets, draftOrder });
   },
 
   hydrateFromSupabase: async () => {
@@ -748,7 +772,8 @@ const useStore = create((set, get) => ({
         toRosterId: row.to_roster_id,
         fromAssets: row.from_assets,
         toAssets: row.to_assets,
-        status: row.status,
+        status: row.status === 'trial' ? 'cancelled' : row.status, // rebuildAssets turns running trials on
+        trial: row.status === 'trial',
         timestamp: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
         fromSlotImpact: row.from_slot_impact,
         toSlotImpact: row.to_slot_impact,
@@ -808,7 +833,7 @@ const useStore = create((set, get) => ({
           }
         : EMPTY_LOTTERY;
 
-      set({ draftPositions, keepers, slotsBurned, trades, mockDrafts, savedMockDrafts, draftState, draftQueues, lottery, supabaseLoaded: true });
+      set({ draftPositions, savedKeepers: keepers, savedSlotsBurned: slotsBurned, trades, mockDrafts, savedMockDrafts, draftState, draftQueues, lottery, supabaseLoaded: true });
       get().rebuildAssets();
     } catch (e) {
       console.error('Supabase hydration failed:', e);
@@ -833,9 +858,11 @@ const useStore = create((set, get) => ({
   },
 
   // Re-read just the draft row (one small request) and apply it if newer.
+  // Returns whether the read worked.
   refreshDraftState: async () => {
-    const { data } = await supabase.from(TABLES.draftState).select('*').eq('id', 1).maybeSingle();
+    const { data, error } = await supabase.from(TABLES.draftState).select('*').eq('id', 1).maybeSingle();
     if (data) get()._applyDraftRow(data);
+    return !error;
   },
 
   // Coalesce bursts of changes (e.g. someone dragging their queue) into one reload.
@@ -948,8 +975,15 @@ const useStore = create((set, get) => ({
     if (get().keepersLocked()) return;
     // Bonus-locked players must always remain in the keepers list.
     const bonusIds = get().bonusPlayers[rosterId] || [];
-    const merged = Array.from(new Set([...(playerIds || []), ...bonusIds]));
-    set(s => ({ keepers: { ...s.keepers, [rosterId]: merged } }));
+    // Leave out what a trial trade moved, in both directions.
+    const saved = get().savedKeepers[rosterId] || [];
+    const shown = get().keepers[rosterId] || [];
+    const wanted = new Set([...(playerIds || []), ...bonusIds]);
+    const merged = [
+      ...saved.filter(id => wanted.has(id) || !shown.includes(id)),
+      ...[...wanted].filter(id => !saved.includes(id) && !shown.includes(id)),
+    ];
+    set(s => ({ savedKeepers: { ...s.savedKeepers, [rosterId]: merged } }));
     get().rebuildAssets();
     await supabase.from(TABLES.keepers).upsert({ roster_id: rosterId, player_ids: merged });
   },
@@ -1054,7 +1088,18 @@ const useStore = create((set, get) => ({
   },
 
   executeTrade: async (tradeId) => {
+    // The draft decides whether this trade is real or practice, and a phone
+    // that just woke up can be behind, so check before moving anything.
+    const wasTrial = isTrialDraft(get().draftState);
+    if (!await get().refreshDraftState()) {
+      return { success: false, errors: ['Couldn’t check the draft. Check your connection and try again.'] };
+    }
     const state = get();
+    if (isTrialDraft(state.draftState) !== wasTrial) {
+      return { success: false, errors: [wasTrial
+        ? 'The trial draft just ended, so this trade would now be real. Accept again if you want it.'
+        : 'A trial draft just started, so this trade would now be practice. Accept again if you want it.'] };
+    }
     const trade = state.trades.find(t => t.id === tradeId);
     if (!trade) return { success: false, errors: ['Trade not found'] };
     if (trade.status !== 'pending') return { success: false, errors: [`This trade is already ${trade.status}`] };
@@ -1066,6 +1111,13 @@ const useStore = create((set, get) => ({
       set(s => ({ trades: s.trades.map(t => t.id === tradeId ? { ...t, status: 'cancelled' } : t) }));
       await supabase.from(TABLES.trades).update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', tradeId);
       return { success: false, errors: ['This trade is no longer valid and was cancelled.', ...stale] };
+    }
+
+    if (isTrialDraft(state.draftState)) {
+      set(s => ({ trades: s.trades.map(t => t.id === tradeId ? { ...t, status: 'accepted', trial: true } : t) }));
+      get().rebuildAssets();
+      await supabase.from(TABLES.trades).update({ status: 'trial', updated_at: new Date().toISOString() }).eq('id', tradeId);
+      return { success: true, trial: true };
     }
 
     // Update keepers: transfer players
@@ -1108,8 +1160,8 @@ const useStore = create((set, get) => ({
     };
 
     set(s => ({
-      keepers: newKeepers,
-      slotsBurned: newSlotsBurned,
+      savedKeepers: newKeepers,
+      savedSlotsBurned: newSlotsBurned,
       trades: s.trades.map(t => t.id === tradeId ? { ...t, status: 'accepted' } : t),
     }));
     get().rebuildAssets();
@@ -1449,24 +1501,47 @@ const useStore = create((set, get) => ({
   // Commissioner toggles. `isActive` arms the draft and exposes the manager
   // pick tab. `isTrial` marks every pick as non-committal so the simulation
   // can be wiped before the real draft.
-  setDraftMode: async (isActive, isTrial) => get()._persistDraftState(current => {
-    const patch = { isActive: !!isActive, isTrial: !!isTrial };
-    if (isActive && !current.startedAt) {
-      patch.startedAt = Date.now();
-      patch.currentPickStartTime = Date.now();
-      patch.endedAt = null;
+  setDraftMode: async (isActive, isTrial) => {
+    if (!isTrial) {
+      const ended = await get()._endTrialTrades();
+      if (!ended.success) return ended;
     }
-    // Resuming after a pause: start a fresh clock for the team on the clock
-    // (pausing clears it, and without this the clock would sit frozen).
-    if (isActive && !patch.currentPickStartTime && !current.currentPickStartTime) {
-      patch.currentPickStartTime = Date.now();
-    }
-    if (!isActive) {
-      patch.currentPickStartTime = null;
-      Object.assign(patch, endPause(current.timeouts));
-    }
-    return patch;
-  }),
+    return get()._persistDraftState(current => {
+      const patch = { isActive: !!isActive, isTrial: !!isTrial };
+      if (isActive && !current.startedAt) {
+        patch.startedAt = Date.now();
+        patch.currentPickStartTime = Date.now();
+        patch.endedAt = null;
+      }
+      // Resuming after a pause: start a fresh clock for the team on the clock
+      // (pausing clears it, and without this the clock would sit frozen).
+      if (isActive && !patch.currentPickStartTime && !current.currentPickStartTime) {
+        patch.currentPickStartTime = Date.now();
+      }
+      if (!isActive) {
+        patch.currentPickStartTime = null;
+        Object.assign(patch, endPause(current.timeouts));
+      }
+      return patch;
+    });
+  },
+
+  // Undo everything trade-related a trial draft did: its trades and the offers
+  // made during it. Offers that were open before it started are open again.
+  _endTrialTrades: async () => {
+    const { draftState } = get();
+    if (!isTrialDraft(draftState)) return { success: true };
+    const start = new Date(draftState.startedAt).toISOString();
+    const updated_at = new Date().toISOString();
+    const results = await Promise.all([
+      supabase.from(TABLES.trades).update({ status: 'pending', updated_at }).eq('status', 'trial').lt('created_at', start),
+      supabase.from(TABLES.trades).update({ status: 'cancelled', updated_at }).in('status', ['trial', 'pending']).gte('created_at', start),
+    ]);
+    get().scheduleHydrate(0);
+    return results.some(r => r.error)
+      ? { success: false, errors: ['Couldn’t undo the trial trades. Check your connection and try again.'] }
+      : { success: true };
+  },
 
   // Stop the pick clock so a trade can be worked out. Managers spend their
   // own; the commissioner can spend one for any team.
@@ -1676,7 +1751,9 @@ const useStore = create((set, get) => ({
   // Wipe the entire draft log. Commissioner-only; intended for trial mode
   // resets, but also the "start over" button on the real draft.
   resetDraft: async () => {
-    await get()._persistDraftState({
+    const ended = await get()._endTrialTrades();
+    if (!ended.success) return ended;
+    return get()._persistDraftState({
       ...EMPTY_DRAFT_STATE,
       timeouts: get().draftState.timeouts ? EMPTY_TIMEOUTS : null,
     });
@@ -1820,7 +1897,7 @@ const useStore = create((set, get) => ({
       supabase.from(TABLES.draftQueues).delete().gte('roster_id', 0),
     ]);
     set({
-      draftPositions: {}, keepers: {}, slotsBurned: {}, trades: [], mockDrafts: {},
+      draftPositions: {}, savedKeepers: {}, savedSlotsBurned: {}, keepers: {}, slotsBurned: {}, trades: [], mockDrafts: {},
       savedMockDrafts: {},
       draftQueues: {},
       currentUser: null,

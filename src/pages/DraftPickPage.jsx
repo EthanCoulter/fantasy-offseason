@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import useStore, { projectDraftOrder } from '../store';
 import { useDraftClock } from '../hooks/useDraftClock';
 import { draftRank } from '../utils/draftRank';
+import { acceptNote } from '../utils/trialTrades';
 import { usePickFlash } from '../hooks/usePickFlash';
 import PickFlash, { LastPickCard } from '../components/PickFlash';
 import { TimeoutBanner, TimeoutButton } from '../components/TradeTimeout';
@@ -90,7 +91,7 @@ export default function DraftPickPage() {
   const outgoingPending = (trades || []).filter(t => t.fromRosterId === myRosterId && t.status === 'pending');
 
   const handleTradeAction = async (trade, status) => {
-    if (status === 'accepted' && !await ask('Accept this trade? Players and picks move right away.')) return;
+    if (status === 'accepted' && !await ask(`Accept this trade?\n\n${acceptNote(draftState)}`, { danger: false })) return;
     const r = await updateTradeStatus(trade.id, status);
     if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
     else toast(status === 'accepted' ? 'Trade done — draft order updated' : status === 'rejected' ? 'Trade declined' : 'Offer withdrawn');

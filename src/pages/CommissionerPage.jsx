@@ -2,6 +2,7 @@ import React from 'react';
 import useStore, { LOTTERY_SIZE, SEASON, pickHolder } from '../store';
 import { Page, Card, CardHeader, Button, Badge, TeamAvatar, EmptyState, toast, cx, ask } from '../components/ui';
 import { TradeCard } from './TradePage';
+import { acceptNote } from '../utils/trialTrades';
 import { Podium } from '../components/Celebrate';
 
 const ORDINAL = n => {
@@ -67,7 +68,7 @@ export default function CommissionerPage({ onNavigate }) {
   };
 
   const handleAction = async (trade, status) => {
-    if (status === 'accepted' && !await ask('Force this trade through?')) return;
+    if (status === 'accepted' && !await ask(`Force this trade through?\n\n${acceptNote(draftState)}`, { danger: false })) return;
     const r = await updateTradeStatus(trade.id, status);
     if (r && r.success === false) toast(r.errors?.join(' ') || 'Trade failed', 'red');
     else toast(status === 'accepted' ? 'Trade accepted' : 'Trade rejected');
