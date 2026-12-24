@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import useStore, { ROUNDS, YEARS, validateTrade } from '../store';
 import { hashPin } from '../utils/pinHash';
+import { draftRank } from '../utils/draftRank';
 import { posPill, posBox, posBoxOn } from '../utils/posColors';
 import PinScreen from '../components/PinScreen';
 import { Sheet, Page, Card, EmptyState, SearchInput, ask } from '../components/ui';
@@ -316,7 +317,7 @@ export default function MockDraftPage() {
         name: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim() || id,
         position: p.position,
         team: p.team,
-        adp: p.search_rank && p.search_rank < 9999 ? p.search_rank : null,
+        adp: draftRank(p),
       }))
       .sort((a, b) => {
         if (a.adp == null && b.adp == null) return a.name.localeCompare(b.name);

@@ -30,7 +30,7 @@ export function downloadCsv(filename, rows) {
 // cell joins every pick that team made in that round, ordered by overall
 // pick index, with the slot prefix so the exact pick is unambiguous.
 // Matches the Schefter/Sleeper style "draft recap by team" view.
-export function buildDraftRecapCsv({ teams, draftState, draftOrder }) {
+export function buildDraftRecapCsv({ teams, draftState, draftOrder, draftPositions }) {
   if (!draftState || !teams) return [];
   const picks = draftState.picks || [];
   // Determine max round actually drafted
@@ -39,21 +39,10 @@ export function buildDraftRecapCsv({ teams, draftState, draftOrder }) {
   const header = ['Team', 'Manager', 'Draft slot', 'Total picks'];
   for (let r = 1; r <= maxRound; r++) header.push(`R${r}`);
 
-  // "Draft Slot" for a team = the commissioner-assigned slot of their
-  // earliest (lowest-pickIndex) pick. A team that only owns traded-in
-  // picks will surface that first actual selection.
-  const earliestPickByTeam = new Map();
-  [...picks]
-    .sort((a, b) => (a.pickIndex ?? 0) - (b.pickIndex ?? 0))
-    .forEach(p => {
-      if (!earliestPickByTeam.has(p.rosterId)) earliestPickByTeam.set(p.rosterId, p);
-    });
-
-  const sortedTeams = [...teams].sort((a, b) => {
-    const sa = earliestPickByTeam.get(a.rosterId)?.slot ?? 99;
-    const sb = earliestPickByTeam.get(b.rosterId)?.slot ?? 99;
-    return sa - sb || a.teamName.localeCompare(b.teamName);
-  });
+  // Each team's own slot, even if they traded that pick away.
+  const slotOf = team => draftPositions?.[team.rosterId] ?? '';
+  const sortedTeams = [...teams].sort((a, b) =>
+    (slotOf(a) || 99) - (slotOf(b) || 99) || a.teamName.localeCompare(b.teamName));
 
   const formatPick = (p) =>
     `${p.round}.${String(p.slot).padStart(2, '0')} ${p.playerName}` +
@@ -64,8 +53,7 @@ export function buildDraftRecapCsv({ teams, draftState, draftOrder }) {
     const theirPicks = picks
       .filter(p => p.rosterId === team.rosterId)
       .sort((a, b) => (a.pickIndex ?? 0) - (b.pickIndex ?? 0));
-    const firstSlot = earliestPickByTeam.get(team.rosterId)?.slot ?? '';
-    const cells = [team.teamName, team.displayName, firstSlot, theirPicks.length];
+    const cells = [team.teamName, team.displayName, slotOf(team), theirPicks.length];
     for (let r = 1; r <= maxRound; r++) {
       const roundPicks = theirPicks.filter(p => p.round === r);
       // Multiple picks in the same round → join with " | " so they stay

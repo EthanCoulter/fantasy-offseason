@@ -2,20 +2,12 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { ROUNDS } from '../store';
 import { TeamAvatar, Medal, cx } from './ui';
 import { posPill } from '../utils/posColors';
+import { splitName } from '../utils/names';
 
 const SLOTS = Array.from({ length: 12 }, (_, i) => i + 1);
 const ROUND_LIST = Array.from({ length: ROUNDS }, (_, i) => i + 1);
 
 const pickNo = (r, s) => `${r}.${String(s).padStart(2, '0')}`;
-
-function splitName(full = '') {
-  const parts = full.trim().split(/\s+/);
-  if (parts.length < 2) return { first: '', last: full };
-  // Keep suffixes with the last name: "Marvin Harrison Jr."
-  const suffix = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(parts[parts.length - 1]);
-  const lastCount = suffix && parts.length > 2 ? 2 : 1;
-  return { first: parts.slice(0, -lastCount).join(' '), last: parts.slice(-lastCount).join(' ') };
-}
 
 /**
  * The draft board as a 12-column grid that always fits the width it's given
@@ -26,18 +18,19 @@ function splitName(full = '') {
  * mode="page": normal page, rows grow to fit.
  * mode="tv":   fills its parent's height exactly; all 14 rounds on screen.
  */
-export default function BigBoard({ mode = 'page', pickMatrix, made, onClock, lastPick, rankToTeam, teamById, shortName, places, me, skipped }) {
+export default function BigBoard({ mode = 'page', follow = true, pickMatrix, made, onClock, lastPick, rankToTeam, teamById, shortName, places, me, skipped }) {
   const tv = mode === 'tv';
   const clockRef = useRef(null);
 
-  // In page mode, bring the round on the clock into view when it changes.
+  // Bring the pick on the clock into view when it changes. `follow` is off
+  // where the board shares the page with the pick controls.
   useEffect(() => {
-    if (!clockRef.current) return;
+    if (!follow || !clockRef.current) return;
     const el = clockRef.current;
     if (tv) { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
     const r = el.getBoundingClientRect();
     if (r.top < 80 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [tv, onClock?.round, onClock?.slot]);
+  }, [follow, tv, onClock?.round, onClock?.slot]);
 
   const lastKey = lastPick ? `${lastPick.round}_${lastPick.slot}` : null;
 

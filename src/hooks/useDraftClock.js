@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import useStore, { clockSecondsForRound, projectDraftOrder } from '../store';
+import { pausedMs, pauseMsLeft } from '../utils/tradeTimeouts';
+
+const mmss = secs => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
 // One-second ticker for clock readouts.
 export function useNow() {
@@ -11,7 +14,8 @@ export function useNow() {
   return now;
 }
 
-// Everything a screen needs to show the live pick clock.
+// Everything a screen needs to show the live pick clock. During a trade
+// timeout it holds still, then carries on from the same number.
 export function useDraftClock() {
   const { draftState, draftOrder, keepers, teams, bonusPlayers } = useStore();
   const now = useNow();
@@ -21,18 +25,24 @@ export function useDraftClock() {
   );
   const currentSlot = projection.find(s => s.status === 'pending') || null;
   const clockSecs = currentSlot ? clockSecondsForRound(currentSlot.round) : 0;
-  const elapsed = draftState.currentPickStartTime ? Math.floor((now - draftState.currentPickStartTime) / 1000) : 0;
-  const running = !!draftState.isActive && !!currentSlot && !!draftState.currentPickStartTime;
+  const pickStart = draftState.currentPickStartTime;
+  const elapsed = pickStart ? Math.floor((now - pickStart - pausedMs(draftState, now)) / 1000) : 0;
+  const running = !!draftState.isActive && !!currentSlot && !!pickStart;
   const remaining = running ? Math.min(clockSecs, Math.max(0, clockSecs - elapsed)) : clockSecs;
+  const pauseSecs = running ? Math.ceil(pauseMsLeft(draftState, now) / 1000) : 0;
+  const pauseActive = pauseSecs > 0;
   return {
     projection,
     currentSlot,
     clockSecs,
     remaining,
     running,
-    timerDanger: running && remaining <= 15 && remaining > 0,
-    timerExpired: running && remaining === 0,
-    label: `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`,
+    pauseActive,
+    pauseByRoster: pauseActive ? draftState.timeouts.pause.byRoster : null,
+    pauseLabel: mmss(pauseSecs),
+    timerDanger: running && !pauseActive && remaining <= 15 && remaining > 0,
+    timerExpired: running && !pauseActive && remaining === 0,
+    label: mmss(remaining),
   };
 }
 
@@ -90,7 +100,11 @@ export function DraftAutopilot() {
     if (firedRef.current === key) return;
     firedRef.current = key;
     const expected = currentSlot.pickIndex;
-    setTimeout(() => { autoPickBPA({ expectedPickIndex: expected }); }, 1500);
+    setTimeout(() => {
+      // A timeout called in the last moment wins; try again once it's over.
+      if (pauseMsLeft(useStore.getState().draftState, Date.now()) > 0) { firedRef.current = null; return; }
+      autoPickBPA({ expectedPickIndex: expected });
+    }, 1500);
   }, [autoOnExpire, timerExpired, currentSlot, draftState.currentPickStartTime, autoPickBPA]);
 
   return null;

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { supabase, TABLES } from './utils/supabase';
 import { fetchMemePicks } from './utils/memePicks';
+import { draftRank } from './utils/draftRank';
+import { EMPTY_TIMEOUTS, TRADE_TIMEOUT_SECONDS, timeoutsLeft, pauseMsLeft, pausedMs, hasPendingOffer } from './utils/tradeTimeouts';
 
 import { SEASON, LEAGUE_ID, LEAGUE_NAME } from './season';
 export { SEASON, LEAGUE_ID, LEAGUE_NAME };
@@ -551,6 +553,7 @@ const EMPTY_DRAFT_STATE = {
   picks: [], // [{ pickIndex, round, slot, rosterId, playerId, timestamp, wasAuto }]
   startedAt: null,
   endedAt: null,
+  timeouts: null, // see utils/tradeTimeouts.js; null until the database has the column
   version: 0, // bumped by the database on every save (see supabase_draft_sync_2027.sql)
 };
 
@@ -564,6 +567,7 @@ function rowToDraftState(row) {
     picks: row.picks || [],
     startedAt: row.started_at ? new Date(row.started_at).getTime() : null,
     endedAt: row.ended_at ? new Date(row.ended_at).getTime() : null,
+    timeouts: row.timeouts ? { left: row.timeouts.left || {}, pause: row.timeouts.pause || null } : null,
     version: Number(row.version) || 0,
   };
 }
@@ -577,8 +581,13 @@ function draftStateToRow(d) {
     picks: d.picks || [],
     started_at: d.startedAt ? new Date(d.startedAt).toISOString() : null,
     ended_at: d.endedAt ? new Date(d.endedAt).toISOString() : null,
+    // Only once the column exists: sending an unknown column fails the save.
+    ...(d.timeouts ? { timeouts: d.timeouts } : {}),
   };
 }
+
+// Patch that ends any running trade timeout, for changes that restart the clock.
+const endPause = timeouts => (timeouts ? { timeouts: { ...timeouts, pause: null } } : {});
 
 // ---- Live sync plumbing (module scope: one realtime channel per tab) ----
 let syncChannel = null;
@@ -717,6 +726,10 @@ const useStore = create((set, get) => ({
         supabase.from(TABLES.savedMockDrafts).select('*').order('created_at', { ascending: false }),
         supabase.from(TABLES.lottery).select('*').eq('id', 1).maybeSingle(),
       ]);
+      // A failed read comes back empty. Keep what's on screen and try again,
+      // or a wifi blip mid-draft would clear everyone's keepers and the order.
+      const failed = [r, k, sb, tr, ds].find(res => res.error);
+      if (failed) throw failed.error;
 
       const draftPositions = {};
       (r.data || []).forEach(row => { draftPositions[row.roster_id] = row.rank; });
@@ -800,6 +813,7 @@ const useStore = create((set, get) => ({
     } catch (e) {
       console.error('Supabase hydration failed:', e);
       set({ supabaseLoaded: true });
+      get().scheduleHydrate(5000);
     }
   },
 
@@ -812,7 +826,8 @@ const useStore = create((set, get) => ({
     const current = get().draftState;
     if (incoming.version < (current.version || 0)) return;
     if (incoming.version === current.version && (incoming.picks || []).length === (current.picks || []).length
-      && incoming.isActive === current.isActive && incoming.currentPickStartTime === current.currentPickStartTime) return;
+      && incoming.isActive === current.isActive && incoming.currentPickStartTime === current.currentPickStartTime
+      && JSON.stringify(incoming.timeouts) === JSON.stringify(current.timeouts)) return;
     set({ draftState: incoming });
     get().rebuildAssets();
   },
@@ -1010,6 +1025,17 @@ const useStore = create((set, get) => ({
     });
 
     return { success: true, trade };
+  },
+
+  // Answer an offer with a changed version of it. The new offer goes out
+  // first, so a failed send leaves the original one to answer.
+  counterTrade: async (tradeId, myAssets, theirAssets) => {
+    const original = get().trades.find(t => t.id === tradeId);
+    if (original?.status !== 'pending') return { success: false, errors: ['That offer is no longer open.'] };
+    const sent = await get().proposeTrade(original.toRosterId, original.fromRosterId, myAssets, theirAssets);
+    if (!sent.success) return sent;
+    if (get().trades.find(t => t.id === tradeId)?.status === 'pending') await get().updateTradeStatus(tradeId, 'rejected');
+    return sent;
   },
 
   updateTradeStatus: async (tradeId, status) => {
@@ -1373,8 +1399,12 @@ const useStore = create((set, get) => ({
   // screens saving at once can't erase each other's work. Returns
   // { success } or { conflict: true } when someone else saved first (the
   // latest state has already been loaded when that happens).
-  _persistDraftState: async (patch, { retry = true } = {}) => {
+  // Pass a function when the patch depends on the current state: a retry then
+  // works from the latest version. Returning null from it cancels the save.
+  _persistDraftState: async (patchOrFn, { retry = true } = {}) => {
     const base = get().draftState;
+    const patch = typeof patchOrFn === 'function' ? patchOrFn(base) : patchOrFn;
+    if (!patch) return { success: false, cancelled: true };
     const next = { ...base, ...patch };
     // Show it right away; the database result below confirms or corrects it.
     set({ draftState: next });
@@ -1397,7 +1427,7 @@ const useStore = create((set, get) => ({
         // Someone else saved first. Load theirs; re-apply simple patches once.
         set({ draftState: base });
         await get().refreshDraftState();
-        if (retry && !('picks' in patch)) return get()._persistDraftState(patch, { retry: false });
+        if (retry && !('picks' in patch)) return get()._persistDraftState(patchOrFn, { retry: false });
         return { success: false, conflict: true };
       }
       // Migration not run yet: fall back to the old plain save.
@@ -1419,22 +1449,74 @@ const useStore = create((set, get) => ({
   // Commissioner toggles. `isActive` arms the draft and exposes the manager
   // pick tab. `isTrial` marks every pick as non-committal so the simulation
   // can be wiped before the real draft.
-  setDraftMode: async (isActive, isTrial) => {
+  setDraftMode: async (isActive, isTrial) => get()._persistDraftState(current => {
     const patch = { isActive: !!isActive, isTrial: !!isTrial };
-    if (isActive && !get().draftState.startedAt) {
+    if (isActive && !current.startedAt) {
       patch.startedAt = Date.now();
       patch.currentPickStartTime = Date.now();
       patch.endedAt = null;
     }
     // Resuming after a pause: start a fresh clock for the team on the clock
     // (pausing clears it, and without this the clock would sit frozen).
-    if (isActive && !patch.currentPickStartTime && !get().draftState.currentPickStartTime) {
+    if (isActive && !patch.currentPickStartTime && !current.currentPickStartTime) {
       patch.currentPickStartTime = Date.now();
     }
     if (!isActive) {
       patch.currentPickStartTime = null;
+      Object.assign(patch, endPause(current.timeouts));
     }
-    return get()._persistDraftState(patch);
+    return patch;
+  }),
+
+  // Stop the pick clock so a trade can be worked out. Managers spend their
+  // own; the commissioner can spend one for any team.
+  callTradeTimeout: async ({ rosterId }) => {
+    const { currentUser } = get();
+    const isCommish = !!currentUser?.isCommissioner;
+    const calledDuring = get().getCurrentPickSlot()?.pickIndex;
+    let refused = null;
+    const saved = await get()._persistDraftState(draft => {
+      const now = Date.now();
+      const left = timeoutsLeft(draft, rosterId);
+      const slot = get().getCurrentPickSlot();
+      if (!draft.timeouts || !draft.isActive || !draft.currentPickStartTime || !slot) refused = 'The pick clock isn’t running.';
+      else if (!isCommish && currentUser?.rosterId !== rosterId) refused = 'You can only use your own timeouts.';
+      else if (slot.pickIndex !== calledDuring) refused = 'That pick was just made.';
+      else if (pauseMsLeft(draft, now) > 0) refused = 'A timeout is already running.';
+      else if (left <= 0) refused = 'No timeouts left.';
+      else if (!isCommish && slot.currentRosterId !== rosterId && !hasPendingOffer(get().trades, rosterId)) refused = 'You need to be on the clock or have a trade offer pending.';
+      if (refused) return null;
+      return {
+        // Carry over what an earlier timeout already saved on this pick.
+        currentPickStartTime: draft.currentPickStartTime + pausedMs(draft, now),
+        timeouts: {
+          left: { ...draft.timeouts.left, [rosterId]: left - 1 },
+          pause: { byRoster: rosterId, startedAt: now, durationSec: TRADE_TIMEOUT_SECONDS },
+        },
+      };
+    });
+    return refused ? { success: false, errors: [refused] } : saved;
+  },
+
+  // End a timeout early; the clock carries on from where it stopped. The
+  // timeout still counts as used.
+  endTradeTimeout: async () => {
+    const { currentUser } = get();
+    let refused = null;
+    const saved = await get()._persistDraftState(draft => {
+      const pause = draft.timeouts?.pause;
+      if (!pause) return null;
+      if (!currentUser?.isCommissioner && pause.byRoster !== currentUser?.rosterId) {
+        refused = 'Only the team that called it can end it.';
+        return null;
+      }
+      return {
+        ...endPause(draft.timeouts),
+        currentPickStartTime: draft.currentPickStartTime ? draft.currentPickStartTime + pausedMs(draft, Date.now()) : null,
+      };
+    });
+    if (refused) return { success: false, errors: [refused] };
+    return saved.cancelled ? { success: true } : saved;
   },
 
   // Kick the clock fresh for the current pick (used on undo / resume).
@@ -1506,6 +1588,7 @@ const useStore = create((set, get) => ({
       currentPickStartTime: isDone ? null : Date.now(),
       endedAt: isDone ? Date.now() : null,
       isActive: isDone ? false : true,
+      ...endPause(get().draftState.timeouts),
     });
     if (saved?.conflict) {
       // Another screen saved a moment before us and the latest draft is now
@@ -1562,17 +1645,10 @@ const useStore = create((set, get) => ({
       });
     }
 
-    // 2) Fall back to ADP-best undrafted player.
+    // 2) Fall back to the best-ranked undrafted player who is on an NFL team.
     const candidates = Object.entries(playerDB || {})
-      .filter(([id, p]) =>
-        p &&
-        p.position &&
-        p.status !== 'Retired' &&
-        !takenIds.has(id) &&
-        p.search_rank &&
-        p.search_rank < 9999
-      )
-      .sort((a, b) => (a[1].search_rank || 99999) - (b[1].search_rank || 99999));
+      .filter(([id, p]) => p && p.position && p.team && p.status !== 'Retired' && !takenIds.has(id) && draftRank(p))
+      .sort((a, b) => a[1].search_rank - b[1].search_rank);
     const best = candidates[0];
     if (!best) return { success: false, errors: ['No available players found'] };
     return get().makeDraftPick({
@@ -1593,6 +1669,7 @@ const useStore = create((set, get) => ({
       currentPickStartTime: Date.now(),
       endedAt: null,
       isActive: true,
+      ...endPause(draftState.timeouts),
     });
   },
 
@@ -1601,6 +1678,7 @@ const useStore = create((set, get) => ({
   resetDraft: async () => {
     await get()._persistDraftState({
       ...EMPTY_DRAFT_STATE,
+      timeouts: get().draftState.timeouts ? EMPTY_TIMEOUTS : null,
     });
   },
 

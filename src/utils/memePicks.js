@@ -21,9 +21,8 @@
 // every page load — adds/drops shift daily during the season, and a
 // half-day cache catches changes without over-fetching.
 const BASE = 'https://api.sleeper.app/v1';
-// Bumped to v2 to invalidate any earlier cache from before the trial-mode
-// guard came off — stale v1 caches were hiding memes for existing users.
-const CACHE_KEY = 'memePicks_v2';
+// Bump when the shape of a cached entry changes.
+const CACHE_KEY = 'memePicks_v3';
 const TTL_MS = 12 * 60 * 60 * 1000;
 const WEEKS = Array.from({ length: 18 }, (_, i) => i + 1);
 
@@ -117,33 +116,28 @@ export async function fetchMemePicks(leagueId, { force = false } = {}) {
 
   hotPotato.forEach(([pid, s]) => claim(pid, {
     tier: 'potato',
-    title: '🥔 LEAGUE HOT POTATO',
+    title: 'League hot potato',
     message: `Owned by ${s.uniqueOwners.size} different managers this year — nobody wants him, nobody can quit him.`,
-    stat: `${s.uniqueOwners.size} owners · ${s.adds} adds`,
   }));
   benched.forEach(([pid, s]) => claim(pid, {
     tier: 'bench',
-    title: '🪑 THE BENCH ARTIST',
+    title: 'The bench artist',
     message: `Dropped ${Math.round(s.benchPts)} points while riding somebody's bench this year. Pure heartbreak fuel.`,
-    stat: `${Math.round(s.benchPts)} bench pts`,
   }));
   zeros.forEach(([pid, s]) => claim(pid, {
     tier: 'zero',
-    title: '💀 ZERO HERO',
+    title: 'Zero hero',
     message: `Started ${s.zeroStarts} times for ≤3 pts. A true trust fall.`,
-    stat: `${s.zeroStarts} donuts started`,
   }));
   dropped.forEach(([pid, s]) => claim(pid, {
     tier: 'dropped',
-    title: "🗑️ DROPPED LIKE HE'S HOT",
+    title: "Dropped like he's hot",
     message: `Cut ${s.drops} times this year. He keeps coming back, you keep letting him go.`,
-    stat: `${s.drops} total drops`,
   }));
   added.forEach(([pid, s]) => claim(pid, {
     tier: 'pinball',
-    title: '🎰 WAIVER WIRE PINBALL',
+    title: 'Waiver wire pinball',
     message: `Claimed ${s.adds} times off the wire. Chronic streamer bait.`,
-    stat: `${s.adds} total adds`,
   }));
 
   try {
@@ -155,44 +149,11 @@ export async function fetchMemePicks(leagueId, { force = false } = {}) {
   return picks;
 }
 
-// Tier → className tokens the big-flash renderer uses to swap its palette.
-// Tier-specific Tailwind defaults (amber/red/sky/zinc/fuchsia) for the
-// distinguishing colors; ink-* and other design tokens for backgrounds so
-// the overlay still sits in the "broadcast night" visual language.
-export const MEME_TIER_STYLES = {
-  potato: {
-    border: 'border-amber-400/70',
-    accent: 'text-amber-300',
-    glow: 'shadow-amber-500/40',
-    chip: 'bg-amber-400/15 text-amber-200 border border-amber-400/40',
-    gradient: 'from-ink-900 via-amber-950/50 to-ink-900',
-  },
-  bench: {
-    border: 'border-sky/80',
-    accent: 'text-sky-light',
-    glow: 'shadow-sky/40',
-    chip: 'bg-sky/15 text-sky-light border border-sky/40',
-    gradient: 'from-ink-900 via-sky-950/50 to-ink-900',
-  },
-  zero: {
-    border: 'border-zinc-400/70',
-    accent: 'text-zinc-300',
-    glow: 'shadow-zinc-500/40',
-    chip: 'bg-zinc-400/15 text-zinc-200 border border-zinc-400/40',
-    gradient: 'from-ink-900 via-ink-700 to-ink-900',
-  },
-  dropped: {
-    border: 'border-signal/80',
-    accent: 'text-signal-light',
-    glow: 'shadow-signal/40',
-    chip: 'bg-signal/15 text-signal-light border border-signal/40',
-    gradient: 'from-ink-900 via-red-950/50 to-ink-900',
-  },
-  pinball: {
-    border: 'border-fuchsia-400/70',
-    accent: 'text-fuchsia-300',
-    glow: 'shadow-fuchsia-500/40',
-    chip: 'bg-fuchsia-400/15 text-fuchsia-200 border border-fuchsia-400/40',
-    gradient: 'from-ink-900 via-fuchsia-950/50 to-ink-900',
-  },
+// How each tier looks on the pick card. Full class names so Tailwind keeps them.
+export const MEME_TIERS = {
+  potato: { emoji: '🥔', bg: 'bg-amber-400' },
+  bench: { emoji: '🪑', bg: 'bg-sky-light' },
+  zero: { emoji: '💀', bg: 'bg-zinc-300' },
+  dropped: { emoji: '🗑️', bg: 'bg-signal' },
+  pinball: { emoji: '🎰', bg: 'bg-fuchsia-400' },
 };

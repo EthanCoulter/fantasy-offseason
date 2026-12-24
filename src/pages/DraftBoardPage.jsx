@@ -1,17 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import useStore, { ROUNDS, YEARS, projectDraftOrder } from '../store';
 import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, Button, cx, ask, toast } from '../components/ui';
 import BigBoard from '../components/BigBoard';
 import { useDraftClock, useAutoOnExpire } from '../hooks/useDraftClock';
 import { LEAGUE_NAME } from '../season';
 import { usePodium, PLACE_CELL } from '../utils/podium';
-import { posPill } from '../utils/posColors';
-import { MEME_TIER_STYLES } from '../utils/memePicks';
-
-const DRAFT_SOUND_URL = '/draft-pick.mp3';
-// Sound plays only for early-round picks — later rounds fire too fast
-// and the alert becomes noise.
-const SOUND_ROUNDS = new Set([1, 2, 3]);
+import { usePickFlash } from '../hooks/usePickFlash';
+import PickFlash from '../components/PickFlash';
+import { TimeoutBanner, TimeoutButton } from '../components/TradeTimeout';
 
 // Round-based view for future draft years (no commissioner slot numbers yet).
 // For each round 1..ROUNDS, list every original roster's pick, showing
@@ -100,7 +97,7 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
 export default function DraftBoardPage() {
   const { byRoster: places } = usePodium();
   const { teams, teamAssets, draftPositions, draftState, currentUser, draftOrder, keepers, bonusPlayers,
-    setDraftMode, autoPickBPA, resetPickClock, undoLastDraftPick, memePicks } = useStore();
+    setDraftMode, autoPickBPA, resetPickClock, undoLastDraftPick } = useStore();
   const isCommish = !!currentUser?.isCommissioner;
   const clock = useDraftClock();
   const [autoOnExpire, toggleAutoOnExpire] = useAutoOnExpire();
@@ -119,50 +116,7 @@ export default function DraftBoardPage() {
   const isCurrentYear = selectedYear === YEARS[0];
   const me = currentUser?.rosterId;
 
-  // Big-flash overlay + sound — matches the Draft Room exactly so this
-  // page works as the primary "watch" surface. Ref starts at -1 (not the
-  // current picks length) so picks that land while someone is here fire
-  // the slam reliably, even if they navigate in mid-draft.
-  const [flash, setFlash] = useState(null);
-  const lastPickIdxRef = useRef(-1);
-  const audioRef = useRef(null);
-  useEffect(() => {
-    const picks = draftState?.picks || [];
-    if (picks.length === 0) { lastPickIdxRef.current = -1; return; }
-    const lastIdx = picks.length - 1;
-    if (lastIdx <= lastPickIdxRef.current) return;
-    const firstLoad = lastPickIdxRef.current === -1 && lastIdx > 0;
-    lastPickIdxRef.current = lastIdx;
-    const p = picks[lastIdx];
-    if (!p) return;
-    // Top-3 finishers already carry a podium medal on every cell — the
-    // extra flash on every one of their picks reads as noise, so skip
-    // both the overlay and the sound for them.
-    if (places[p.rosterId]) return;
-    const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
-    setFlash({
-      // Don't slam the overlay for a pick that was already on screen when
-      // the page mounted — only fire the big flash for a genuinely new
-      // pick landing while someone is watching.
-      phase: firstLoad ? null : 'big',
-      pickIndex: p.pickIndex, round: p.round, slot: p.slot,
-      team: pickerTeam?.teamName || 'Unknown',
-      player: p.playerName, playerId: p.playerId, pos: p.position, nflTeam: p.nflTeam,
-    });
-    if (!firstLoad && audioRef.current && SOUND_ROUNDS.has(p.round)) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
-    }
-  }, [draftState?.picks, teams, places]);
-  // Big → dismiss after 5s. Board doesn't carry a small inline card —
-  // the grid itself highlights the just-picked cell via board-just-picked.
-  const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
-  useEffect(() => {
-    if (flashBigPickId == null) return;
-    const to = setTimeout(() => setFlash(f => (f && f.pickIndex === flashBigPickId ? null : f)), 5000);
-    return () => clearTimeout(to);
-  }, [flashBigPickId]);
-  const dismissFlash = () => setFlash(null);
+  const { flash, dismissFlash } = usePickFlash();
 
   const rankToTeam = {};
   Object.entries(draftPositions).forEach(([rosterId, rank]) => { rankToTeam[rank] = Number(rosterId); });
@@ -236,67 +190,6 @@ export default function DraftBoardPage() {
   const anyAssigned = Object.keys(draftPositions).length > 0;
   const madeCount = Object.keys(made).length;
 
-  // Big-flash overlay: same slam the room/pick pages use. Meme styling
-  // swaps in for players in the league's meme map, in both real and
-  // trial drafts (trial runs are where people most want to see which
-  // players got meme-tagged this year).
-  const flashOverlay = flash && flash.phase === 'big' && (() => {
-    const meme = memePicks?.[flash.playerId];
-    const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
-    const borderCls = styles?.border || 'border-cash/50';
-    const accentCls = styles?.accent || 'text-cash';
-    const glowCls = styles?.glow || 'shadow-cash/30';
-    const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
-    const chipCls = styles?.chip || '';
-    return (
-      <div
-        className="fixed inset-0 z-[90] flex cursor-pointer items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
-        onClick={dismissFlash}
-        role="button"
-        aria-label="Dismiss pick announcement"
-      >
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-          className="absolute top-4 right-4 z-20 rounded-xl bg-signal px-4 py-2 text-sm font-bold text-chalk shadow-lg shadow-red-500/40"
-          aria-label="Close"
-        >
-          ✕ Close
-        </button>
-        <div className="w-full max-w-5xl animate-pick-slam">
-          <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
-            </div>
-            <div className="relative flex flex-col items-center gap-6 p-8 text-center md:flex-row md:p-12 md:text-left">
-              <div className="relative shrink-0">
-                <div className={cx('h-48 w-48 overflow-hidden rounded-full border-4 bg-ink-700 shadow-2xl md:h-64 md:w-64', borderCls, glowCls)}>
-                  {flash.playerId && <img src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`} alt={flash.player} className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
-                </div>
-                <div className={cx('absolute -bottom-2 -right-2 rounded-lg border-2 px-3 py-1 text-sm font-black', posPill(flash.pos))}>{flash.pos}</div>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className={cx('mb-1 text-sm font-bold', accentCls)}>
-                  {meme ? meme.title : 'The pick is in'} <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
-                </div>
-                <div className="mb-2 font-display display-slant text-3xl font-black text-muted md:text-4xl">{flash.team}</div>
-                <div className="text-5xl font-black leading-tight text-chalk md:text-7xl">{flash.player}</div>
-                {flash.nflTeam && <div className="mt-3 text-xl font-semibold text-muted">{flash.nflTeam}</div>}
-                {meme && (
-                  <div className="mt-5 flex flex-col items-center gap-2 md:items-start">
-                    <div className={cx('inline-block rounded-lg px-3 py-1 text-xs font-bold tracking-wide', chipCls)}>{meme.stat}</div>
-                    <div className="max-w-2xl text-base font-medium text-chalk/90 md:text-lg">{meme.message}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="relative border-t border-line bg-ink-850 px-6 py-3 text-center text-xs text-muted">Auto-closes in 5 seconds · tap anywhere to dismiss</div>
-          </div>
-        </div>
-      </div>
-    );
-  })();
-
   // Commissioner-only live-draft controls — mirrors the draft room so
   // this page can double as the commissioner's live-draft console. Only
   // shows while the current year is in view and the draft is actually
@@ -314,6 +207,7 @@ export default function DraftBoardPage() {
       {onClock && <Button size="sm" variant="secondary" onClick={() => autoPickBPA({ expectedPickIndex: onClock.pickIndex })}>Auto-pick now</Button>}
       {onClock && <Button size="sm" variant="secondary" onClick={() => resetPickClock()}>Reset clock</Button>}
       {anyPicksMade && <Button size="sm" variant="secondary" onClick={undoPick}>Undo last</Button>}
+      {onClock && <TimeoutButton size="sm" rosterId={onClock.currentRosterId} clock={clock} />}
     </Card>
   );
 
@@ -323,9 +217,9 @@ export default function DraftBoardPage() {
       subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made. ` : ''}Each column is a team. Traded picks say who they went to.` : 'Waiting on draft slots.'}
       actions={isCurrentYear && anyAssigned ? <Button variant="secondary" size="sm" className="hidden md:inline-flex" onClick={openTv}>TV mode</Button> : null}
     >
-      <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
-      {flashOverlay}
+      <PickFlash flash={flash} onDismiss={dismissFlash} />
       {commishControls}
+      <TimeoutBanner clock={clock} />
       <Segmented className="max-w-xs" value={selectedYear} onChange={setSelectedYear} options={YEARS.map(y => ({ value: y, label: String(y) }))} />
 
       {!anyAssigned && isCurrentYear ? (
@@ -392,7 +286,8 @@ export default function DraftBoardPage() {
         </>
       )}
 
-      {tvMode && (
+      {/* On the body, or the page's spacing pushes it down and the page shows above it. */}
+      {tvMode && createPortal(
         <div className="fixed inset-0 z-[80] flex flex-col bg-ink-950 px-[1vw] pb-[1vh] pt-[1.2vh]" role="dialog" aria-label="Draft board, TV mode">
           <div className="mb-[1vh] flex items-stretch gap-[1vw]">
             {/* Scorebug: who's up and the clock, as big as the bar allows */}
@@ -406,20 +301,24 @@ export default function DraftBoardPage() {
                 <div className="truncate font-display display-slant text-[min(2.2vw,4vh)] font-black leading-[1.05] text-chalk">
                   {onClock ? <>{getTeamName(onClock.currentRosterId)} <span className="text-cash">is on the clock</span></> : draftState?.endedAt ? 'Draft complete' : 'Draft not started'}
                 </div>
-                {lastPick && (
+                {clock.pauseActive ? (
+                  <div className="truncate text-[min(1vw,1.8vh)] font-semibold text-sky">
+                    {getTeamName(clock.pauseByRoster)} called a trade timeout. The clock resumes at {clock.label}.
+                  </div>
+                ) : lastPick && (
                   <div className="truncate text-[min(1vw,1.8vh)] text-muted">
                     Last pick: <span className="font-bold text-chalk">{lastPick.playerName}</span> ({lastPick.position}) to <span className="font-bold text-chalk">{getTeamName(lastPick.rosterId)}</span>
                   </div>
                 )}
               </div>
               {onClock && (
-                <div className={cx('relative flex shrink-0 flex-col items-center justify-center px-[2vw]', !clock.running ? 'bg-ink-600' : clock.timerExpired ? 'bg-signal' : clock.timerDanger ? 'bg-medal' : 'bg-cash')}>
+                <div className={cx('relative flex shrink-0 flex-col items-center justify-center px-[2vw]', !clock.running ? 'bg-ink-600' : clock.pauseActive ? 'bg-sky' : clock.timerExpired ? 'bg-signal' : clock.timerDanger ? 'bg-medal' : 'bg-cash')}>
                   <span className="absolute inset-y-0 -left-[1vw] w-[2vw] -skew-x-12 bg-ink-800" aria-hidden />
                   <div className={cx('relative font-display display-slant font-black leading-none tabular text-[min(4.6vw,8.2vh)]', clock.running ? 'text-ink-950' : 'text-chalk')} aria-live="off">
-                    {clock.label}
+                    {clock.pauseActive ? clock.pauseLabel : clock.label}
                   </div>
                   <div className={cx('relative text-[min(0.8vw,1.4vh)] font-bold', clock.running ? 'text-ink-950/70' : 'text-muted')}>
-                    {!clock.running ? 'Paused' : clock.timerExpired ? (autoOnExpire && isCommish ? 'Auto-picking…' : 'Time’s up') : `${clock.clockSecs}s per pick`}
+                    {!clock.running ? 'Paused' : clock.pauseActive ? 'Trade timeout' : clock.timerExpired ? (autoOnExpire && isCommish ? 'Auto-picking…' : 'Time’s up') : `${clock.clockSecs}s per pick`}
                   </div>
                 </div>
               )}
@@ -440,6 +339,7 @@ export default function DraftBoardPage() {
                   <Button size="sm" variant="secondary" onClick={() => autoPickBPA({ expectedPickIndex: onClock.pickIndex })}>Auto-pick now</Button>
                   <Button size="sm" variant="secondary" onClick={resetPickClock}>Reset clock</Button>
                   <Button size="sm" variant="secondary" onClick={undoPick} disabled={!(draftState?.picks || []).length}>Undo</Button>
+                  <TimeoutButton size="sm" rosterId={onClock.currentRosterId} clock={clock} />
                 </div>
               )}
               {isCommish && onClock && (
@@ -452,7 +352,8 @@ export default function DraftBoardPage() {
           <div className="min-h-0 flex-1">
             <BigBoard mode="tv" {...boardProps} />
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Picks by team */}

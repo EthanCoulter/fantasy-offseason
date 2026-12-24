@@ -84,7 +84,7 @@ function AssetPicker({ open, onClose, title, assets, selected, onToggle }) {
   );
 }
 
-export function TradeCard({ trade, teams, myRosterId, onAction, isCommish }) {
+export function TradeCard({ trade, teams, myRosterId, onAction, onCounter, isCommish }) {
   const fromTeam = teams.find(t => t.rosterId === trade.fromRosterId);
   const toTeam = teams.find(t => t.rosterId === trade.toRosterId);
   const incoming = trade.toRosterId === myRosterId && trade.status === 'pending';
@@ -122,6 +122,7 @@ export function TradeCard({ trade, teams, myRosterId, onAction, isCommish }) {
       {(incoming || outgoing || (isCommish && trade.status === 'pending')) && (
         <div className="mt-4 flex gap-2 border-t border-line pt-3">
           {incoming && <Button variant="primary" className="flex-1" onClick={() => onAction(trade, 'accepted')}>Accept</Button>}
+          {incoming && onCounter && <Button variant="secondary" className="flex-1" onClick={() => onCounter(trade)}>Counter</Button>}
           {incoming && <Button variant="danger" className="flex-1" onClick={() => onAction(trade, 'rejected')}>Decline</Button>}
           {outgoing && <Button variant="secondary" className="flex-1" onClick={() => onAction(trade, 'cancelled')}>Withdraw offer</Button>}
           {isCommish && trade.status === 'pending' && (
@@ -138,21 +139,24 @@ export function TradeCard({ trade, teams, myRosterId, onAction, isCommish }) {
 
 // The "new offer" flow. Used on the Trades tab and inside the live draft
 // screen (inSheet), so managers can deal without leaving their pick.
-export function TradeBuilder({ onSent, inSheet }) {
-  const { currentUser, teams, proposeTrade, getAssets, draftState } = useStore();
+// `counterTo` starts from an offer you received instead of a blank one.
+export function TradeBuilder({ onSent, inSheet, counterTo }) {
+  const { currentUser, teams, proposeTrade, counterTrade, getAssets, draftState } = useStore();
   const myRosterId = currentUser?.rosterId;
-
-  const [targetTeamId, setTargetTeamId] = useState(null);
-  const [mySelected, setMySelected] = useState([]);
-  const [theirSelected, setTheirSelected] = useState([]);
-  const [picker, setPicker] = useState(null); // 'give' | 'get'
-  const [errors, setErrors] = useState(null);
-  const [sending, setSending] = useState(false);
 
   const tradable = assets => [
     ...(assets.players || []),
     ...(assets.picks || []).filter(p => !isPickUsed(p, draftState)),
   ];
+  // Anything in the original offer that has since moved or been used drops out.
+  const stillThere = (offered, rosterId) => tradable(getAssets(rosterId)).filter(a => offered.some(o => o.id === a.id));
+  const [targetTeamId, setTargetTeamId] = useState(counterTo?.fromRosterId ?? null);
+  const [mySelected, setMySelected] = useState(() => (counterTo ? stillThere(counterTo.toAssets, myRosterId) : []));
+  const [theirSelected, setTheirSelected] = useState(() => (counterTo ? stillThere(counterTo.fromAssets, counterTo.fromRosterId) : []));
+  const [picker, setPicker] = useState(null); // 'give' | 'get'
+  const [errors, setErrors] = useState(null);
+  const [sending, setSending] = useState(false);
+
   const myAssets = tradable(getAssets(myRosterId));
   const theirAssets = targetTeamId ? tradable(getAssets(targetTeamId)) : [];
   const targetTeam = teams.find(t => t.rosterId === targetTeamId);
@@ -173,10 +177,12 @@ export function TradeBuilder({ onSent, inSheet }) {
 
   const handlePropose = async () => {
     setSending(true);
-    const result = await proposeTrade(myRosterId, targetTeamId, mySelected, theirSelected);
+    const result = counterTo
+      ? await counterTrade(counterTo.id, mySelected, theirSelected)
+      : await proposeTrade(myRosterId, targetTeamId, mySelected, theirSelected);
     setSending(false);
     if (result?.success) {
-      toast(`Offer sent to ${targetTeam?.teamName}`);
+      toast(`${counterTo ? 'Counter' : 'Offer'} sent to ${targetTeam?.teamName}`);
       setMySelected([]); setTheirSelected([]); setTargetTeamId(null); setErrors(null);
       onSent?.();
     } else {
@@ -196,7 +202,7 @@ export function TradeBuilder({ onSent, inSheet }) {
   return (
         <div className="space-y-4">
           {/* Team picker */}
-          <div>
+          {!counterTo && <div>
             <div className="mb-2 text-sm font-bold text-chalk">Trade with</div>
             <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
               {otherTeams.map(t => {
@@ -213,7 +219,7 @@ export function TradeBuilder({ onSent, inSheet }) {
                 );
               })}
             </div>
-          </div>
+          </div>}
 
           {/* Give / get */}
           {[
@@ -277,7 +283,7 @@ export function TradeBuilder({ onSent, inSheet }) {
           {/* Send bar */}
           <div className={inSheet ? "pb-2" : "sticky bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+74px)] z-20 md:bottom-4"}>
             <Button variant="primary" size="lg" block disabled={!canSend} onClick={handlePropose} className="shadow-float">
-              {canSend ? `Send offer to ${targetTeam?.displayName}` : 'Build a legal trade to send'}
+              {canSend ? `Send ${counterTo ? 'counter' : 'offer'} to ${targetTeam?.displayName}` : 'Build a legal trade to send'}
             </Button>
           </div>
 
@@ -301,12 +307,27 @@ export function TradeBuilder({ onSent, inSheet }) {
   );
 }
 
+// Change an offer you received and send it back.
+export function CounterSheet({ trade, onClose }) {
+  const teams = useStore(st => st.teams);
+  const from = teams.find(t => t.rosterId === trade?.fromRosterId);
+  return (
+    <Sheet open={!!trade} onClose={onClose} title={`Counter ${from?.teamName || 'offer'}`} wide>
+      <div className="px-4 pb-4">
+        <p className="mb-4 text-sm text-muted">Add or remove pieces, then send it back. This replaces their offer.</p>
+        {trade && <TradeBuilder key={trade.id} inSheet counterTo={trade} onSent={onClose} />}
+      </div>
+    </Sheet>
+  );
+}
+
 export default function TradePage() {
   const { currentUser, teams, trades, updateTradeStatus } = useStore();
   const isCommish = !!currentUser?.isCommissioner;
   const myRosterId = currentUser?.rosterId;
 
   const [activeTab, setActiveTab] = useState(isCommish ? 'board' : 'propose');
+  const [countering, setCountering] = useState(null);
 
   const handleAction = async (trade, status) => {
     const verbs = { accepted: 'Accept', rejected: 'Decline', cancelled: 'Withdraw' };
@@ -342,7 +363,7 @@ export default function TradePage() {
         <div className="space-y-3">
           {boardTrades.length === 0 ? (
             <Card><EmptyState title={isCommish ? 'No pending offers' : 'No trades yet'}>{isCommish ? null : 'Offers you send or get show up here.'}</EmptyState></Card>
-          ) : boardTrades.map(t => <TradeCard key={t.id} trade={t} teams={teams} myRosterId={myRosterId} isCommish={isCommish} onAction={handleAction} />)}
+          ) : boardTrades.map(t => <TradeCard key={t.id} trade={t} teams={teams} myRosterId={myRosterId} isCommish={isCommish} onAction={handleAction} onCounter={setCountering} />)}
         </div>
       )}
 
@@ -353,6 +374,7 @@ export default function TradePage() {
           ) : historyTrades.map(t => <TradeCard key={t.id} trade={t} teams={teams} myRosterId={myRosterId} onAction={handleAction} />)}
         </div>
       )}
+      <CounterSheet trade={countering} onClose={() => setCountering(null)} />
     </Page>
   );
 }

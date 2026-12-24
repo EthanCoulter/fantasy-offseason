@@ -1,20 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import useStore, {
-  clockSecondsForRound, YEARS, ROUNDS, projectDraftOrder,
+  YEARS, ROUNDS, projectDraftOrder,
   testDiscordWebhook, sendTestTradeAlert,
 } from '../store';
 import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/csv';
 import { posPill } from '../utils/posColors';
+import { draftRank } from '../utils/draftRank';
 import { usePodium } from '../utils/podium';
 import { Card, Medal, Button, Badge, TeamAvatar, cx, ask, toast } from '../components/ui';
-import { MEME_TIER_STYLES } from '../utils/memePicks';
-import { useAutoOnExpire } from '../hooks/useDraftClock';
+import { useAutoOnExpire, useDraftClock } from '../hooks/useDraftClock';
+import { usePickFlash } from '../hooks/usePickFlash';
 import BigBoard from '../components/BigBoard';
-
-const DRAFT_SOUND_URL = '/draft-pick.mp3';
-// Sound only plays for picks in these rounds — later rounds are quick-fire
-// and the alert would get annoying fast.
-const SOUND_ROUNDS = new Set([1, 2, 3]);
+import PickFlash, { LastPickCard } from '../components/PickFlash';
+import { TimeoutBanner, TimeoutButton } from '../components/TradeTimeout';
 
 export default function DraftRoomPage() {
   const { byRoster: places } = usePodium();
@@ -34,73 +32,13 @@ export default function DraftRoomPage() {
     undoLastDraftPick,
     resetDraft,
     resetPickClock,
-    memePicks,
   } = useStore();
 
   const isCommish = !!currentUser?.isCommissioner;
-  const [now, setNow] = useState(Date.now());
   const [confirmingReset, setConfirmingReset] = useState(false);
   const [search, setSearch] = useState('');
   const [posFilter, setPosFilter] = useState('ALL');
-  const lastPickIdxRef = useRef(-1);
-  const audioRef = useRef(null);
-  // flash has two phases: 'big' = full-screen overlay (~5s), then 'small' =
-  // inline card that lives below the timer until the next pick lands.
-  const [flash, setFlash] = useState(null);
-
-  // 1s ticker for clock readouts
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  // Fire sound + trigger big-phase animation when a new pick lands.
-  // NOTE: the 5s→small transition lives in a separate effect so that any
-  // re-render during the big phase (realtime updates, teams ref churn) can't
-  // wipe the pending timer and strand the overlay.
-  useEffect(() => {
-    const picks = draftState.picks || [];
-    if (picks.length === 0) { lastPickIdxRef.current = -1; return; }
-    const lastIdx = picks.length - 1;
-    if (lastIdx <= lastPickIdxRef.current) return;
-    lastPickIdxRef.current = lastIdx;
-    const p = picks[lastIdx];
-    // Top-3 finishers get a podium medal on their cells already — their
-    // every-round flash was distracting during a long draft, so suppress
-    // both the overlay and the sound for those picks.
-    if (places[p.rosterId]) return;
-    const team = teams.find(t => t.rosterId === p.rosterId);
-    setFlash({
-      phase: 'big',
-      pickIndex: p.pickIndex,
-      round: p.round,
-      slot: p.slot,
-      team: team?.teamName || 'Unknown',
-      player: p.playerName,
-      playerId: p.playerId,
-      pos: p.position,
-      nflTeam: p.nflTeam,
-    });
-    if (audioRef.current && SOUND_ROUNDS.has(p.round)) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
-    }
-  }, [draftState.picks, teams, places]);
-
-  // Shrink the big overlay to the inline card after 5s. Keyed on the pick
-  // index so only a genuinely new big-phase pick resets the timer.
-  const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
-  useEffect(() => {
-    if (flashBigPickId == null) return;
-    const to = setTimeout(() => {
-      setFlash(f => (f && f.pickIndex === flashBigPickId ? { ...f, phase: 'small' } : f));
-    }, 5000);
-    return () => clearTimeout(to);
-  }, [flashBigPickId]);
-
-  const dismissFlash = () => {
-    setFlash(f => (f && f.phase === 'big' ? { ...f, phase: 'small' } : f));
-  };
+  const { flash, dismissFlash } = usePickFlash();
 
   const picksCount = (draftState.picks || []).length;
   const totalPicks = draftOrder.length;
@@ -126,13 +64,8 @@ export default function DraftRoomPage() {
   const originalTeam = currentSlot && currentSlot.originalRosterId !== currentSlot.currentRosterId
     ? teams.find(t => t.rosterId === currentSlot.originalRosterId)
     : null;
-  const clockSecs = currentSlot ? clockSecondsForRound(currentSlot.round) : 0;
-  const elapsed = draftState.currentPickStartTime
-    ? Math.floor((now - draftState.currentPickStartTime) / 1000)
-    : 0;
-  const remaining = Math.min(clockSecs, Math.max(0, clockSecs - elapsed));
-  const timerDanger = remaining <= 15 && remaining > 0;
-  const timerExpired = draftState.isActive && remaining === 0 && !!currentSlot;
+  const clock = useDraftClock();
+  const { clockSecs, timerDanger, timerExpired, pauseActive } = clock;
 
   // The 0:00 auto-pick and the fresh clock after a roster-cap skip run in
   // <DraftAutopilot /> (app shell), so they keep working on any page,
@@ -158,7 +91,7 @@ export default function DraftRoomPage() {
         name: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim(),
         position: p.position,
         team: p.team,
-        adp: p.search_rank && p.search_rank < 9999 ? p.search_rank : null,
+        adp: draftRank(p),
       }))
       .filter(p => posFilter === 'ALL' || p.position === posFilter)
       .filter(p => !q || p.name.toLowerCase().includes(q) || (p.team || '').toLowerCase().includes(q))
@@ -175,6 +108,7 @@ export default function DraftRoomPage() {
     if (!currentSlot) return;
     const r = await makeDraftPick({ rosterId: currentSlot.currentRosterId, playerId, expectedPickIndex: currentSlot.pickIndex });
     if (r && !r.success) toast((r.errors || ['Pick rejected']).join('. '), 'red');
+    else setSearch('');
   };
 
   const handleStart = async () => {
@@ -237,7 +171,7 @@ export default function DraftRoomPage() {
   };
 
   const handleDownloadCsv = () => {
-    const rows = buildDraftRecapCsv({ teams, draftState, draftOrder });
+    const rows = buildDraftRecapCsv({ teams, draftState, draftOrder, draftPositions });
     if (rows.length <= 1) {
       toast('No picks yet — nothing to export.', 'red');
       return;
@@ -312,7 +246,7 @@ export default function DraftRoomPage() {
 
   return (
     <div className="space-y-6">
-      <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
+      <PickFlash flash={flash} onDismiss={dismissFlash} />
 
       <header className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -384,12 +318,10 @@ export default function DraftRoomPage() {
                 {originalTeam && <span className="ml-2 font-semibold text-signal-light">via {originalTeam.teamName}</span>}
               </div>
             </div>
-            <div className={cx('relative flex w-36 shrink-0 flex-col items-center justify-center md:w-56', timerExpired ? 'bg-signal' : timerDanger ? 'bg-medal' : 'bg-cash')}>
+            <div className={cx('relative flex w-36 shrink-0 flex-col items-center justify-center md:w-56', pauseActive ? 'bg-sky' : timerExpired ? 'bg-signal' : timerDanger ? 'bg-medal' : 'bg-cash')}>
               <span className="absolute inset-y-0 -left-4 w-8 -skew-x-12 bg-ink-800" aria-hidden />
-              <div className="pl-3 font-display display-slant text-[40px] font-black leading-none tabular text-ink-950 md:text-[64px]">
-                {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}
-              </div>
-              <div className="mt-1 pl-3 text-[11px] font-semibold text-ink-950/70">{clockSecs}s per pick</div>
+              <div className="pl-3 font-display display-slant text-[40px] font-black leading-none tabular text-ink-950 md:text-[64px]">{clock.label}</div>
+              <div className="mt-1 pl-3 text-[11px] font-semibold text-ink-950/70">{pauseActive ? 'Clock stopped' : `${clockSecs}s per pick`}</div>
             </div>
           </div>
 
@@ -400,6 +332,7 @@ export default function DraftRoomPage() {
             </Button>
             <Button size="sm" onClick={resetPickClock}>Reset clock</Button>
             <Button size="sm" onClick={undoLastDraftPick} disabled={picksCount === 0}>Undo last pick</Button>
+            <TimeoutButton size="sm" rosterId={currentSlot.currentRosterId} clock={clock} />
           </div>
         </section>
       ) : draftState.endedAt ? (
@@ -415,131 +348,8 @@ export default function DraftRoomPage() {
         </div>
       )}
 
-      {/* Big full-screen pick overlay — 5s slam, then shrinks to the card below.
-          Tap anywhere (or the X) to dismiss early — protects against any stuck-
-          overlay scenarios on mobile. */}
-      {flash && flash.phase === 'big' && (() => {
-        // Meme overlay fires in both real and trial drafts — the whole
-        // point is seeing the punchline, and trial runs are where people
-        // most want to hear which players got meme-tagged this year.
-        const meme = memePicks?.[flash.playerId];
-        const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
-        const borderCls = styles?.border || 'border-cash/50';
-        const accentCls = styles?.accent || 'text-cash';
-        const glowCls = styles?.glow || 'shadow-cash/30';
-        const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
-        const chipCls = styles?.chip || '';
-        return (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm animate-fade-in cursor-pointer"
-          onClick={dismissFlash}
-          role="button"
-          aria-label="Dismiss pick animation"
-        >
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-            className="absolute top-4 right-4 z-20 px-4 py-2 rounded-xl bg-signal hover:bg-signal active:bg-red-700 text-chalk text-sm font-bold flex items-center gap-2 shadow-lg shadow-red-500/40"
-            aria-label="Close"
-          >
-            ✕ Close
-          </button>
-          <div className="animate-pick-slam w-full max-w-5xl mx-4">
-            <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
-              {/* Shine sweep */}
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
-              </div>
-
-              <div className="relative flex flex-col md:flex-row items-center gap-6 p-8 md:p-12">
-                {/* Headshot */}
-                <div className="shrink-0 relative">
-                  <div className={cx('w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 bg-ink-700 shadow-2xl', borderCls, glowCls)}>
-                    {flash.playerId ? (
-                      <img
-                        src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
-                        alt={flash.player}
-                        className="w-full h-full object-cover"
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-6xl">🏈</div>
-                    )}
-                  </div>
-                  <div className={`absolute -bottom-2 -right-2 px-3 py-1 rounded-lg border-2 font-black text-sm ${posPill(flash.pos)}`}>
-                    {flash.pos}
-                  </div>
-                </div>
-
-                {/* Info */}
-                <div className="flex-1 text-center md:text-left">
-                  <div className={cx('mb-1 text-sm font-bold', accentCls)}>
-                    {meme ? meme.title : 'The pick is in'} <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
-                  </div>
-                  <div className="mb-2 font-display display-slant text-3xl font-black text-muted md:text-4xl">
-                    {flash.team}
-                  </div>
-                  <div
-                    className="text-5xl md:text-7xl font-black text-chalk leading-tight"
-                  >
-                    {flash.player}
-                  </div>
-                  {flash.nflTeam && (
-                    <div className="mt-3 text-xl text-muted font-semibold">
-                      {flash.nflTeam}
-                    </div>
-                  )}
-                  {meme && (
-                    <div className="mt-5 flex flex-col items-center md:items-start gap-2">
-                      <div className={cx('inline-block px-3 py-1 rounded-lg text-xs font-bold tracking-wide', chipCls)}>
-                        {meme.stat}
-                      </div>
-                      <div className="text-base md:text-lg text-chalk/90 font-medium max-w-2xl">
-                        {meme.message}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="relative border-t border-line px-6 py-4 flex items-center justify-between gap-3 bg-ink-850">
-                <span className="text-xs text-muted">Auto-closes in 5 seconds</span>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
-                  className="px-5 py-2.5 rounded-xl bg-cash hover:bg-cash-light active:bg-cash-dark text-black text-sm font-bold shadow-lg shadow-cash/30"
-                >
-                  Dismiss →
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      );})()}
-
-      {/* Inline last-pick card — shows below timer after the big animation */}
-      {flash && flash.phase === 'small' && (
-        <div className="bg-sky/10 border border-sky/40 rounded-2xl p-5 flex items-center gap-4 animate-fade-in">
-          {flash.playerId && (
-            <img
-              src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
-              alt={flash.player}
-              className="w-14 h-14 rounded-full object-cover border-2 border-sky/60 bg-ink-700 shrink-0"
-              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            />
-          )}
-          <div className="flex-1">
-            <div className="text-[10px] text-sky">Pick #{flash.pickIndex + 1}</div>
-            <div className="text-lg font-black text-chalk">
-              {flash.team} selects {flash.player}
-            </div>
-            <div className="flex items-center gap-2 text-xs mt-1">
-              <span className={`px-1.5 py-0.5 rounded border font-semibold ${posPill(flash.pos)}`}>{flash.pos}</span>
-              {flash.nflTeam && <span className="text-muted">{flash.nflTeam}</span>}
-            </div>
-          </div>
-        </div>
-      )}
+      <TimeoutBanner clock={clock} />
+      <LastPickCard flash={flash} />
 
       {/* Commissioner can pick on behalf (useful for in-person draft when a
           manager is away from a device). */}
@@ -589,14 +399,14 @@ export default function DraftRoomPage() {
       {/* Full draft board — broadcast-style 12-column grid (same layout
           as the Board tab). Each column is a team; cells fill in as
           picks land, with position color, traded-pick marker, and the
-          just-picked flash animation. */}
+          highlight on the newest pick. */}
       <Card>
         <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
           <h2 className="font-display display-slant text-xl font-bold text-chalk">Draft board</h2>
           <div className="text-[10px] text-dim">Linear · Rounds 1-4: 120s · 5-{ROUNDS}: 60s</div>
         </div>
         <div className="px-3 pb-3">
-          <BigBoard mode="page" {...boardProps} />
+          <BigBoard mode="page" follow={false} {...boardProps} />
         </div>
       </Card>
 

@@ -1,23 +1,20 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import useStore, { clockSecondsForRound, projectDraftOrder } from '../store';
-import { posPill } from '../utils/posColors';
+import React, { useMemo, useState } from 'react';
+import useStore, { projectDraftOrder } from '../store';
+import { useDraftClock } from '../hooks/useDraftClock';
+import { draftRank } from '../utils/draftRank';
+import { usePickFlash } from '../hooks/usePickFlash';
+import PickFlash, { LastPickCard } from '../components/PickFlash';
+import { TimeoutBanner, TimeoutButton } from '../components/TradeTimeout';
 import { Card, Button, Badge, Sheet, Segmented, SearchInput, PosFilter, PlayerAvatar, PosChip, TeamAvatar, EmptyState, toast, formatClock, cx, ask } from '../components/ui';
-import { TradeBuilder, TradeCard } from './TradePage';
-import { MEME_TIER_STYLES } from '../utils/memePicks';
-import { usePodium } from '../utils/podium';
-
-const DRAFT_SOUND_URL = '/draft-pick.mp3';
-const SOUND_ROUNDS = new Set([1, 2, 3]);
+import { TradeBuilder, TradeCard, CounterSheet } from './TradePage';
 
 export default function DraftPickPage() {
   const {
     currentUser, teams, playerDB, keepers, bonusPlayers, draftState, draftOrder, draftQueues,
-    makeDraftPick, trades, updateTradeStatus, memePicks,
+    makeDraftPick, trades, updateTradeStatus,
   } = useStore();
 
-  const { byRoster: places } = usePodium();
   const myRosterId = currentUser?.rosterId;
-  const [now, setNow] = useState(Date.now());
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -25,15 +22,8 @@ export default function DraftPickPage() {
   const [posFilter, setPosFilter] = useState('ALL');
   const [listMode, setListMode] = useState('all');
   const [tradeOpen, setTradeOpen] = useState(false);
-  const audioRef = useRef(null);
-  const lastPickIdxRef = useRef(-1);
-  // flash: 'big' (5s full-screen slam) → 'small' (inline card)
-  const [flash, setFlash] = useState(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const [countering, setCountering] = useState(null); // the offer being changed
+  const { flash, dismissFlash } = usePickFlash();
 
   const picks = useMemo(() => draftState.picks || [], [draftState.picks]);
   // Walk the projection: teams at the roster cap are auto-skipped.
@@ -43,45 +33,9 @@ export default function DraftPickPage() {
   );
   const currentSlot = useMemo(() => projection.find(s => s.status === 'pending') || null, [projection]);
   const isOnTheClock = !!currentSlot && currentSlot.currentRosterId === myRosterId;
-  const clockSecs = currentSlot ? clockSecondsForRound(currentSlot.round) : 0;
-  const elapsed = draftState.currentPickStartTime ? Math.floor((now - draftState.currentPickStartTime) / 1000) : 0;
-  const remaining = Math.max(0, clockSecs - elapsed);
-  const timerDanger = remaining <= 15;
+  const clock = useDraftClock();
+  const { clockSecs, remaining, timerDanger, pauseActive } = clock;
   const paused = draftState.isActive && !draftState.currentPickStartTime;
-
-  // New pick → sound (rounds 1-3) + slam animation.
-  useEffect(() => {
-    if (picks.length === 0) { lastPickIdxRef.current = -1; return; }
-    const lastIdx = picks.length - 1;
-    if (lastIdx <= lastPickIdxRef.current) return;
-    const firstLoad = lastPickIdxRef.current === -1 && lastIdx > 0;
-    lastPickIdxRef.current = lastIdx;
-    const p = picks[lastIdx];
-    if (!p) return;
-    // Top-3 finishers get a podium medal on every one of their cells —
-    // the extra per-pick flash is distracting, so skip both the overlay
-    // and the sound for them.
-    if (places[p.rosterId]) return;
-    const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
-    setFlash({
-      phase: firstLoad ? 'small' : 'big',
-      pickIndex: p.pickIndex, round: p.round, slot: p.slot,
-      team: pickerTeam?.teamName || 'Unknown', teamObj: pickerTeam,
-      player: p.playerName, playerId: p.playerId, pos: p.position, nflTeam: p.nflTeam,
-    });
-    if (!firstLoad && audioRef.current && SOUND_ROUNDS.has(p.round)) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {});
-    }
-  }, [picks, teams, places]);
-
-  const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
-  useEffect(() => {
-    if (flashBigPickId == null) return;
-    const to = setTimeout(() => setFlash(f => (f && f.pickIndex === flashBigPickId ? { ...f, phase: 'small' } : f)), 5000);
-    return () => clearTimeout(to);
-  }, [flashBigPickId]);
-  const dismissFlash = () => setFlash(f => (f && f.phase === 'big' ? { ...f, phase: 'small' } : f));
 
   const onClockTeam = currentSlot ? teams.find(t => t.rosterId === currentSlot.currentRosterId) : null;
   const originalTeam = currentSlot && currentSlot.originalRosterId !== currentSlot.currentRosterId
@@ -110,7 +64,7 @@ export default function DraftPickPage() {
       name: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim(),
       position: p.position,
       team: p.team,
-      adp: p.search_rank && p.search_rank < 9999 ? p.search_rank : null,
+      adp: draftRank(p),
     });
     let rows;
     if (listMode === 'queue') {
@@ -162,48 +116,7 @@ export default function DraftPickPage() {
 
   return (
     <div className="space-y-4">
-      <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
-
-      {/* Full-screen pick slam. Meme overlay fires in both real and trial
-          drafts — people doing mock runs want to see which players
-          picked up meme tags this year. */}
-      {flash && flash.phase === 'big' && (() => {
-        const meme = memePicks?.[flash.playerId];
-        const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
-        const borderCls = styles?.border || 'border-cash/50';
-        const accentCls = styles?.accent || 'text-cash';
-        const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
-        const chipCls = styles?.chip || '';
-        return (
-        <div className="fixed inset-0 z-[65] flex cursor-pointer items-center justify-center bg-black/85 p-4 backdrop-blur-sm" onClick={dismissFlash} role="button" aria-label="Dismiss pick announcement">
-          <div className="w-full max-w-md animate-pick-slam md:max-w-3xl">
-            <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
-              <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute bottom-0 top-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" /></div>
-              <div className="relative flex flex-col items-center gap-5 p-7 text-center md:flex-row md:p-10 md:text-left">
-                <div className="relative shrink-0">
-                  <div className={cx('h-40 w-40 overflow-hidden rounded-full border-4 bg-ink-700 md:h-56 md:w-56', borderCls)}>
-                    {flash.playerId && <img src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`} alt="" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-                  </div>
-                  <div className={cx('absolute -bottom-1 -right-1 rounded-lg border-2 px-3 py-1 text-sm font-black', posPill(flash.pos))}>{flash.pos}</div>
-                </div>
-                <div className="min-w-0">
-                  <div className={cx('text-sm font-bold', accentCls)}>{meme ? meme.title : 'The pick is in'} · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
-                  <div className="mt-1 font-display text-2xl font-bold text-muted md:text-3xl">{flash.team}</div>
-                  <div className="font-display text-5xl font-black leading-[0.95] text-chalk md:text-7xl">{flash.player}</div>
-                  {flash.nflTeam && <div className="mt-2 text-lg font-semibold text-muted">{flash.nflTeam}</div>}
-                  {meme && (
-                    <div className="mt-3 flex flex-col items-center gap-1.5 md:items-start">
-                      <div className={cx('inline-block rounded-lg px-2.5 py-1 text-[11px] font-bold tracking-wide', chipCls)}>{meme.stat}</div>
-                      <div className="text-sm font-medium text-chalk/90 md:text-base">{meme.message}</div>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="relative border-t border-line bg-ink-850 px-5 py-3 text-center text-xs text-muted">Tap anywhere to close</div>
-            </div>
-          </div>
-        </div>
-      );})()}
+      <PickFlash flash={flash} onDismiss={dismissFlash} />
 
       {/* Clock */}
       <Card className={cx('overflow-hidden p-0', isOnTheClock && 'ring-2 ring-cash', isOnTheClock && timerDanger && 'ring-signal')}>
@@ -214,7 +127,7 @@ export default function DraftPickPage() {
               {isOnTheClock ? "You're on the clock" : 'On the clock'}
               {draftState.isTrial && <Badge tone="signal" className="ml-2">Trial</Badge>}
             </div>
-            <div className="truncate font-display text-2xl font-extrabold leading-tight text-chalk">{isOnTheClock ? 'Make your pick' : onClockTeam?.teamName || '—'}</div>
+            <div className="truncate font-display text-2xl font-extrabold leading-tight text-chalk">{isOnTheClock ? 'Your pick' : onClockTeam?.teamName || '—'}</div>
             {currentSlot && (
               <div className="text-xs text-muted">
                 Pick {currentSlot.round}.{String(currentSlot.slot).padStart(2, '0')} · #{currentSlot.pickIndex + 1} overall
@@ -226,7 +139,7 @@ export default function DraftPickPage() {
             <div className={cx('font-display text-4xl font-black leading-none tabular', paused ? 'text-dim' : timerDanger ? 'text-signal-light' : 'text-chalk')}>
               {paused ? 'II' : formatClock(remaining)}
             </div>
-            <div className="mt-1 text-[11px] text-dim">{paused ? 'Paused' : `${clockSecs}s clock`}</div>
+            <div className="mt-1 text-[11px] text-dim">{paused ? 'Paused' : pauseActive ? 'Clock stopped' : `${clockSecs}s clock`}</div>
           </div>
         </div>
         {!isOnTheClock && myNextSlot && (
@@ -240,20 +153,12 @@ export default function DraftPickPage() {
         )}
       </Card>
 
-      {/* Last pick */}
-      {flash && flash.phase === 'small' && (
-        <div className="flex items-center gap-3 rounded-2xl border border-sky/25 bg-sky/[0.07] px-3 py-2.5">
-          <PlayerAvatar playerId={flash.playerId} name={flash.player} size={40} />
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold text-sky">Last pick · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
-            <div className="truncate text-sm font-semibold text-chalk">{flash.team} took {flash.player}</div>
-          </div>
-          <PosChip pos={flash.pos} />
-        </div>
-      )}
+      <TimeoutBanner clock={clock} />
+      <TimeoutButton block rosterId={myRosterId} clock={clock} />
+      <LastPickCard flash={flash} />
 
       {/* Trades */}
-      {incomingPending.map(t => <TradeCard key={t.id} trade={t} teams={teams} myRosterId={myRosterId} onAction={handleTradeAction} />)}
+      {incomingPending.map(t => <TradeCard key={t.id} trade={t} teams={teams} myRosterId={myRosterId} onAction={handleTradeAction} onCounter={setCountering} />)}
       {outgoingPending.length > 0 && (
         <div className="text-xs text-muted">{outgoingPending.length} offer{outgoingPending.length > 1 ? 's' : ''} waiting on a reply — see Trades.</div>
       )}
@@ -329,6 +234,7 @@ export default function DraftPickPage() {
           <TradeBuilder inSheet onSent={() => setTradeOpen(false)} />
         </div>
       </Sheet>
+      <CounterSheet trade={countering} onClose={() => setCountering(null)} />
     </div>
   );
 }

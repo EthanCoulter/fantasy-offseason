@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import useStore from '../store';
 import { Page, Card, CardHeader, Button, SearchInput, PosFilter, PlayerAvatar, PosChip, EmptyState, toast, ask } from '../components/ui';
 import PinScreen from '../components/PinScreen';
+import { draftRank } from '../utils/draftRank';
 import { hashPin } from '../utils/pinHash';
 
 // Per-manager ordered draft queue. If the clock runs out on this manager's
@@ -114,7 +115,7 @@ export default function DraftQueuePage() {
         name: p.full_name || `${p.first_name || ''} ${p.last_name || ''}`.trim(),
         position: p.position,
         team: p.team,
-        adp: p.search_rank && p.search_rank < 9999 ? p.search_rank : null,
+        adp: draftRank(p),
       }))
       .filter(p => posFilter === 'ALL' || p.position === posFilter)
       .filter(p => !q || p.name.toLowerCase().includes(q) || (p.team || '').toLowerCase().includes(q))
