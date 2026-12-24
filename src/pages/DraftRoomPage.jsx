@@ -4,11 +4,12 @@ import useStore, {
   testDiscordWebhook, sendTestTradeAlert,
 } from '../store';
 import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/csv';
-import { posPill, posBoxOn } from '../utils/posColors';
-import { usePodium, PLACE_CELL } from '../utils/podium';
-import { Medal, Button, Badge, cx, ask, toast } from '../components/ui';
+import { posPill } from '../utils/posColors';
+import { usePodium } from '../utils/podium';
+import { Card, Medal, Button, Badge, TeamAvatar, cx, ask, toast } from '../components/ui';
 import { MEME_TIER_STYLES } from '../utils/memePicks';
 import { useAutoOnExpire } from '../hooks/useDraftClock';
+import BigBoard from '../components/BigBoard';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 // Sound only plays for picks in these rounds — later rounds are quick-fire
@@ -121,14 +122,6 @@ export default function DraftRoomPage() {
   const originalTeam = currentSlot && currentSlot.originalRosterId !== currentSlot.currentRosterId
     ? teams.find(t => t.rosterId === currentSlot.originalRosterId)
     : null;
-  // Cell-keyed status lookup for the board grid — fastest way to render
-  // 'made' / 'skipped' / 'pending' without re-walking the projection per cell.
-  const statusByCell = useMemo(() => {
-    const map = {};
-    projection.forEach(s => { map[`${s.round}_${s.slot}`] = s.status; });
-    return map;
-  }, [projection]);
-
   const clockSecs = currentSlot ? clockSecondsForRound(currentSlot.round) : 0;
   const elapsed = draftState.currentPickStartTime
     ? Math.floor((now - draftState.currentPickStartTime) / 1000)
@@ -276,17 +269,42 @@ export default function DraftRoomPage() {
     );
   }
 
-  // --- Draft board grid: teams × rounds, filled as picks land ---
-  const teamsBySlot = [...teams].filter(t => draftPositions[t.rosterId]).sort(
-    (a, b) => draftPositions[a.rosterId] - draftPositions[b.rosterId]
-  );
-  const pickByCell = {};
-  (draftState.picks || []).forEach(p => {
-    pickByCell[`${p.round}_${p.slot}`] = p;
+  // --- Inputs for <BigBoard>: the new broadcast-style grid ---
+  const me = currentUser?.rosterId;
+  const rankToTeam = {};
+  Object.entries(draftPositions).forEach(([rosterId, rank]) => {
+    rankToTeam[rank] = Number(rosterId);
   });
-  // Who actually owns the pick at (round, slot) right now — honors trades.
-  const orderByCell = {};
-  draftOrder.forEach(o => { orderByCell[`${o.round}_${o.slot}`] = o; });
+  const pickMatrix = {};
+  for (let r = 1; r <= ROUNDS; r++) {
+    pickMatrix[r] = {};
+    for (let rank = 1; rank <= 12; rank++) pickMatrix[r][rank] = null;
+  }
+  teams.forEach(team => {
+    (teamAssets[team.rosterId]?.picks || []).forEach(pick => {
+      if (pick.year !== YEARS[0] || !pick.position) return;
+      pickMatrix[pick.round][pick.position] = {
+        currentOwner: team.rosterId,
+        originalOwner: pick.originalRosterId,
+        pick,
+      };
+    });
+  });
+  const made = {};
+  (draftState.picks || []).forEach(p => { made[`${p.round}_${p.slot}`] = p; });
+  const lastPick = (draftState.picks || []).length
+    ? (draftState.picks || []).reduce((a, b) => ((b.timestamp || 0) >= (a.timestamp || 0) ? b : a))
+    : null;
+  const skippedSet = new Set(projection.filter(x => x.status === 'skipped').map(x => `${x.round}_${x.slot}`));
+  const teamById = (id) => teams.find(t => t.rosterId === id);
+  const shortName = (id) => (teamById(id)?.teamName || '—').substring(0, 14);
+  const onClockSlot = currentSlot
+    ? { round: currentSlot.round, slot: currentSlot.slot, currentRosterId: currentSlot.currentRosterId, pickIndex: currentSlot.pickIndex }
+    : null;
+  const boardProps = {
+    pickMatrix, made, onClock: onClockSlot, lastPick,
+    rankToTeam, teamById, shortName, places, me, skipped: skippedSet,
+  };
 
   return (
     <div className="space-y-6">
@@ -564,117 +582,52 @@ export default function DraftRoomPage() {
         </div>
       )}
 
-      {/* Full draft board: teams × rounds */}
-      <div className="overflow-hidden rounded-panel border border-line bg-ink-800">
-        <div className="px-5 py-3 border-b border-line flex items-center justify-between">
-          <h2 className="font-semibold text-chalk text-sm">Draft board</h2>
-          <div className="text-[10px] text-dim ">
-            Linear · Rounds 1-4 get 120s · 5-{ROUNDS} get 60s
-          </div>
+      {/* Full draft board — broadcast-style 12-column grid (same layout
+          as the Board tab). Each column is a team; cells fill in as
+          picks land, with position color, traded-pick marker, and the
+          just-picked flash animation. */}
+      <Card>
+        <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
+          <h2 className="font-display display-slant text-xl font-bold text-chalk">Draft board</h2>
+          <div className="text-[10px] text-dim">Linear · Rounds 1-4: 120s · 5-{ROUNDS}: 60s</div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-[10px]">
-            <thead>
-              <tr className="border-b border-line">
-                <th className="px-2 py-2 text-left text-muted sticky left-0 bg-ink-800 z-10">Round</th>
-                {teamsBySlot.map(t => (
-                  <th key={t.rosterId} className="px-2 py-2 text-left text-muted truncate max-w-[120px]">
-                    {draftPositions[t.rosterId]}. {t.teamName}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {Array.from({ length: ROUNDS }, (_, i) => i + 1).map(round => (
-                <tr key={round} className="border-b border-line">
-                  <td className="px-2 py-2 font-bold text-muted sticky left-0 bg-ink-800 z-10">R{round}</td>
-                  {teamsBySlot.map(team => {
-                    const slot = draftPositions[team.rosterId];
-                    const pick = pickByCell[`${round}_${slot}`];
-                    const isOnTheClock =
-                      currentSlot && currentSlot.round === round && currentSlot.slot === slot;
-                    if (pick) {
-                      // Who actually made the pick. Usually the column's team,
-                      // but after a trade the drafter may differ — show the
-                      // true drafter so it's obvious who selected the player.
-                      const drafter = teams.find(t => t.rosterId === pick.rosterId);
-                      return (
-                        <td key={team.rosterId} className={`px-2 py-1.5 align-top ${posBoxOn(pick.position)} border-l border-line ${PLACE_CELL[places[pick.rosterId]] || ''}`}>
-                          <div className="text-[10px] font-bold text-chalk truncate max-w-[120px]">
-                            {pick.playerName}
-                          </div>
-                          <div className="text-[9px] opacity-80 truncate max-w-[120px]">
-                            {pick.position}{pick.nflTeam ? ` · ${pick.nflTeam}` : ''}
-                          </div>
-                          {drafter && (
-                            <div className="text-[9px] font-semibold text-cash truncate max-w-[120px] mt-0.5">
-                              by {drafter.teamName}
-                            </div>
-                          )}
-                          {drafter?.displayName && (
-                            <div className="text-[9px] text-muted truncate max-w-[120px]">
-                              {drafter.displayName}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    }
-                    // No pick yet — show the manager's team name so the board
-                    // reads like a standard draft board. If the pick's been
-                    // traded, show the current owner (with a tiny "via" tag).
-                    // Cells whose owner is at the 17-roster cap are tagged
-                    // 'skipped' by the projection: render them greyed-out
-                    // with a "ROSTER FULL" badge so the commish (and anyone
-                    // glancing at the board) can see at a glance that the
-                    // live draft will jump past those slots.
-                    const entry = orderByCell[`${round}_${slot}`];
-                    const currentOwner = entry
-                      ? teams.find(t => t.rosterId === entry.currentRosterId)
-                      : null;
-                    const owner = currentOwner || team;
-                    const tradedFrom = entry && entry.currentRosterId !== entry.originalRosterId
-                      ? teams.find(t => t.rosterId === entry.originalRosterId)
-                      : null;
-                    const cellStatus = statusByCell[`${round}_${slot}`];
-                    const isSkipped = cellStatus === 'skipped';
+        <div className="px-3 pb-3">
+          <BigBoard mode="page" {...boardProps} />
+        </div>
+      </Card>
+
+      {/* Picks by team — quick lookup of what's left for each manager. */}
+      <Card>
+        <div className="px-4 pb-2 pt-4 font-display text-xl font-bold text-chalk">{YEARS[0]} picks by team</div>
+        <div className="divide-y divide-line">
+          {teams.map(team => {
+            const picks = (teamAssets[team.rosterId]?.picks || [])
+              .filter(p => p.year === YEARS[0])
+              .sort((a, b) => a.round - b.round || (a.position || 99) - (b.position || 99) || a.originalRosterId - b.originalRosterId);
+            return (
+              <div key={team.rosterId} className="px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <TeamAvatar team={team} size={30} />
+                  <div className="min-w-0 flex-1 truncate text-sm font-semibold text-chalk">{team.teamName}</div>
+                  <span className="shrink-0 text-xs text-muted">{picks.length}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1 pl-[42px]">
+                  {picks.length === 0 ? <span className="text-xs text-dim">No picks</span> : picks.map(pick => {
+                    const traded = pick.originalRosterId !== team.rosterId;
+                    const originalTeam = traded ? teams.find(t => t.rosterId === pick.originalRosterId) : null;
                     return (
-                      <td
-                        key={team.rosterId}
-                        className={`px-2 py-1.5 border-l border-line align-top ${
-                          isOnTheClock
-                            ? 'bg-cash/15 animate-pulse'
-                            : isSkipped
-                              ? 'bg-ink-700 opacity-50'
-                              : PLACE_CELL[places[owner.rosterId]] || ''
-                        }`}
-                      >
-                        <div className={`text-[10px] font-semibold truncate max-w-[120px] ${
-                          isSkipped ? 'text-dim line-through' : 'text-chalk'
-                        }`}>
-                          {owner?.teamName || '—'}
-                        </div>
-                        {tradedFrom && !isSkipped && (
-                          <div className="text-[9px] text-signal truncate max-w-[120px]">
-                            via {tradedFrom.teamName}
-                          </div>
-                        )}
-                        {isSkipped && (
-                          <div className="text-[9px] text-signal font-bold mt-0.5">
-                            Roster full
-                          </div>
-                        )}
-                        {isOnTheClock && (
-                          <div className="text-[9px] text-cash font-bold mt-0.5">On the clock</div>
-                        )}
-                      </td>
+                      <span key={pick.id} className={cx('rounded-md border px-2 py-0.5 text-[11px] font-semibold', traded ? 'border-signal/25 bg-signal/10 text-signal' : 'border-sky/20 bg-sky/10 text-sky')} title={traded ? `Originally ${originalTeam?.teamName || 'another team'}'s pick` : 'Own pick'}>
+                        {pick.position ? `${pick.round}.${String(pick.position).padStart(2, '0')}` : `R${pick.round}`}{traded ? ` · ${(originalTeam?.teamName || '').split(' ')[0]}` : ''}
+                      </span>
                     );
                   })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </div>
+              </div>
+            );
+          })}
         </div>
-      </div>
+      </Card>
+
     </div>
   );
 }
