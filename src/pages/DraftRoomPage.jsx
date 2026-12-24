@@ -65,6 +65,10 @@ export default function DraftRoomPage() {
     if (lastIdx <= lastPickIdxRef.current) return;
     lastPickIdxRef.current = lastIdx;
     const p = picks[lastIdx];
+    // Top-3 finishers get a podium medal on their cells already — their
+    // every-round flash was distracting during a long draft, so suppress
+    // both the overlay and the sound for those picks.
+    if (places[p.rosterId]) return;
     const team = teams.find(t => t.rosterId === p.rosterId);
     setFlash({
       phase: 'big',
@@ -81,7 +85,7 @@ export default function DraftRoomPage() {
       audioRef.current.currentTime = 0;
       audioRef.current.play().catch(() => {});
     }
-  }, [draftState.picks, teams]);
+  }, [draftState.picks, teams, places]);
 
   // Shrink the big overlay to the inline card after 5s. Keyed on the pick
   // index so only a genuinely new big-phase pick resets the timer.

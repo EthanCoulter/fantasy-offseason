@@ -4,6 +4,7 @@ import { posPill } from '../utils/posColors';
 import { Card, Button, Badge, Sheet, Segmented, SearchInput, PosFilter, PlayerAvatar, PosChip, TeamAvatar, EmptyState, toast, formatClock, cx, ask } from '../components/ui';
 import { TradeBuilder, TradeCard } from './TradePage';
 import { MEME_TIER_STYLES } from '../utils/memePicks';
+import { usePodium } from '../utils/podium';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 const SOUND_ROUNDS = new Set([1, 2, 3]);
@@ -14,6 +15,7 @@ export default function DraftPickPage() {
     makeDraftPick, trades, updateTradeStatus, memePicks,
   } = useStore();
 
+  const { byRoster: places } = usePodium();
   const myRosterId = currentUser?.rosterId;
   const [now, setNow] = useState(Date.now());
   const [selected, setSelected] = useState(null);
@@ -56,6 +58,10 @@ export default function DraftPickPage() {
     lastPickIdxRef.current = lastIdx;
     const p = picks[lastIdx];
     if (!p) return;
+    // Top-3 finishers get a podium medal on every one of their cells —
+    // the extra per-pick flash is distracting, so skip both the overlay
+    // and the sound for them.
+    if (places[p.rosterId]) return;
     const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
     setFlash({
       phase: firstLoad ? 'small' : 'big',
@@ -67,7 +73,7 @@ export default function DraftPickPage() {
       audioRef.current.currentTime = 0;
       audioRef.current.play().catch(() => {});
     }
-  }, [picks, teams]);
+  }, [picks, teams, places]);
 
   const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
   useEffect(() => {

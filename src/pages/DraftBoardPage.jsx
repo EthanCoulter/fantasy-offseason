@@ -135,6 +135,10 @@ export default function DraftBoardPage() {
     lastPickIdxRef.current = lastIdx;
     const p = picks[lastIdx];
     if (!p) return;
+    // Top-3 finishers already carry a podium medal on every cell — the
+    // extra flash on every one of their picks reads as noise, so skip
+    // both the overlay and the sound for them.
+    if (places[p.rosterId]) return;
     const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
     setFlash({
       // Don't slam the overlay for a pick that was already on screen when
@@ -149,7 +153,7 @@ export default function DraftBoardPage() {
       audioRef.current.currentTime = 0;
       audioRef.current.play().catch(() => {});
     }
-  }, [draftState?.picks, teams]);
+  }, [draftState?.picks, teams, places]);
   // Big → dismiss after 5s. Board doesn't carry a small inline card —
   // the grid itself highlights the just-picked cell via board-just-picked.
   const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
