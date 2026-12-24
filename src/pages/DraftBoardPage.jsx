@@ -8,6 +8,11 @@ import { usePodium, PLACE_CELL } from '../utils/podium';
 import { posPill } from '../utils/posColors';
 import { MEME_TIER_STYLES } from '../utils/memePicks';
 
+const DRAFT_SOUND_URL = '/draft-pick.mp3';
+// Sound plays only for early-round picks — later rounds fire too fast
+// and the alert becomes noise.
+const SOUND_ROUNDS = new Set([1, 2, 3]);
+
 // Round-based view for future draft years (no commissioner slot numbers yet).
 // For each round 1..ROUNDS, list every original roster's pick, showing
 // current owner (and flagging traded ones).
@@ -114,28 +119,39 @@ export default function DraftBoardPage() {
   const isCurrentYear = selectedYear === YEARS[0];
   const me = currentUser?.rosterId;
 
-  // Big-flash overlay when a new pick lands — same slam animation the
-  // room/pick pages use, so people watching the board see the same
-  // moment with the same meme payoff when it lands.
+  // Big-flash overlay + sound — matches the Draft Room exactly so this
+  // page works as the primary "watch" surface. Ref starts at -1 (not the
+  // current picks length) so picks that land while someone is here fire
+  // the slam reliably, even if they navigate in mid-draft.
   const [flash, setFlash] = useState(null);
-  const lastPickCountRef = useRef(null);
+  const lastPickIdxRef = useRef(-1);
+  const audioRef = useRef(null);
   useEffect(() => {
-    const ps = draftState?.picks || [];
-    // First time we see the picks array, remember its length but don't
-    // fire — otherwise we'd flash the most recent pick every page load.
-    if (lastPickCountRef.current == null) { lastPickCountRef.current = ps.length; return; }
-    if (ps.length <= lastPickCountRef.current) { lastPickCountRef.current = ps.length; return; }
-    lastPickCountRef.current = ps.length;
-    const p = ps[ps.length - 1];
+    const picks = draftState?.picks || [];
+    if (picks.length === 0) { lastPickIdxRef.current = -1; return; }
+    const lastIdx = picks.length - 1;
+    if (lastIdx <= lastPickIdxRef.current) return;
+    const firstLoad = lastPickIdxRef.current === -1 && lastIdx > 0;
+    lastPickIdxRef.current = lastIdx;
+    const p = picks[lastIdx];
     if (!p) return;
     const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
     setFlash({
-      phase: 'big',
+      // Don't slam the overlay for a pick that was already on screen when
+      // the page mounted — only fire the big flash for a genuinely new
+      // pick landing while someone is watching.
+      phase: firstLoad ? null : 'big',
       pickIndex: p.pickIndex, round: p.round, slot: p.slot,
       team: pickerTeam?.teamName || 'Unknown',
       player: p.playerName, playerId: p.playerId, pos: p.position, nflTeam: p.nflTeam,
     });
+    if (!firstLoad && audioRef.current && SOUND_ROUNDS.has(p.round)) {
+      audioRef.current.currentTime = 0;
+      audioRef.current.play().catch(() => {});
+    }
   }, [draftState?.picks, teams]);
+  // Big → dismiss after 5s. Board doesn't carry a small inline card —
+  // the grid itself highlights the just-picked cell via board-just-picked.
   const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
   useEffect(() => {
     if (flashBigPickId == null) return;
@@ -277,13 +293,35 @@ export default function DraftBoardPage() {
     );
   })();
 
+  // Commissioner-only live-draft controls — mirrors the draft room so
+  // this page can double as the commissioner's live-draft console. Only
+  // shows while the current year is in view and the draft is actually
+  // in play (started, not ended).
+  const showCommishControls = isCommish && isCurrentYear && (draftState?.isActive || draftState?.startedAt) && !draftState?.endedAt;
+  const anyPicksMade = (draftState?.picks || []).length > 0;
+  const commishControls = showCommishControls && (
+    <Card className="flex flex-wrap items-center gap-2 p-3">
+      <span className="mr-auto text-xs font-bold uppercase tracking-wide text-muted">
+        Commissioner {draftState?.isTrial && <span className="ml-1 rounded-full bg-sky/15 px-2 py-0.5 text-sky">Trial</span>}
+      </span>
+      {draftState?.isActive
+        ? <Button size="sm" variant="secondary" onClick={() => setDraftMode(false, draftState.isTrial)}>Pause</Button>
+        : <Button size="sm" variant="primary" onClick={startDraft}>{draftState?.startedAt ? 'Resume' : 'Start'}</Button>}
+      {onClock && <Button size="sm" variant="secondary" onClick={() => autoPickBPA({ expectedPickIndex: onClock.pickIndex })}>Auto-pick now</Button>}
+      {onClock && <Button size="sm" variant="secondary" onClick={() => resetPickClock()}>Reset clock</Button>}
+      {anyPicksMade && <Button size="sm" variant="secondary" onClick={undoPick}>Undo last</Button>}
+    </Card>
+  );
+
   return (
     <Page
       title="Draft board"
       subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made. ` : ''}Each column is a team. Traded picks say who they went to.` : 'Waiting on draft slots.'}
       actions={isCurrentYear && anyAssigned ? <Button variant="secondary" size="sm" className="hidden md:inline-flex" onClick={openTv}>TV mode</Button> : null}
     >
+      <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
       {flashOverlay}
+      {commishControls}
       <Segmented className="max-w-xs" value={selectedYear} onChange={setSelectedYear} options={YEARS.map(y => ({ value: y, label: String(y) }))} />
 
       {!anyAssigned && isCurrentYear ? (

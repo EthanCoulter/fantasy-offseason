@@ -21,7 +21,9 @@
 // every page load — adds/drops shift daily during the season, and a
 // half-day cache catches changes without over-fetching.
 const BASE = 'https://api.sleeper.app/v1';
-const CACHE_KEY = 'memePicks_v1';
+// Bumped to v2 to invalidate any earlier cache from before the trial-mode
+// guard came off — stale v1 caches were hiding memes for existing users.
+const CACHE_KEY = 'memePicks_v2';
 const TTL_MS = 12 * 60 * 60 * 1000;
 const WEEKS = Array.from({ length: 18 }, (_, i) => i + 1);
 
