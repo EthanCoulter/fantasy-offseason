@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { supabase, TABLES } from './utils/supabase';
+import { fetchMemePicks } from './utils/memePicks';
 
 import { SEASON, LEAGUE_ID, LEAGUE_NAME } from './season';
 export { SEASON, LEAGUE_ID, LEAGUE_NAME };
@@ -640,6 +641,13 @@ const useStore = create((set, get) => ({
   // Map of rosterId (number) → ordered array of player ID strings.
   draftQueues: {},
   lottery: EMPTY_LOTTERY,
+  // Live-draft meme overlays: { [playerId]: { tier, title, message, stat } }
+  // Computed once per app session from the league's own Sleeper transaction
+  // and matchup history. When a player in this map gets drafted live, the
+  // big-flash swaps its default styling for the tier's custom colors +
+  // message. Trial drafts are unaffected (meme skipped for those).
+  memePicks: {},
+  memePicksLoaded: false,
 
   setLeagueData: (teams, playerDB, tradedPicks) => {
     set({
@@ -650,6 +658,23 @@ const useStore = create((set, get) => ({
       leagueLoaded: true,
     });
     get().rebuildAssets();
+  },
+
+  // Pull meme-tier special picks (player-keyed) once per session. Non-
+  // blocking — the draft flash falls back to the regular overlay if this
+  // fails or hasn't completed yet, so it's safe to fire-and-forget right
+  // after the league loads.
+  loadMemePicks: async () => {
+    if (get().memePicksLoaded) return;
+    try {
+      const picks = await fetchMemePicks(LEAGUE_ID);
+      set({ memePicks: picks || {}, memePicksLoaded: true });
+    } catch (e) {
+      console.warn('memePicks load failed:', e);
+      // Mark loaded so we don't retry on every render. Next page reload
+      // (after the 12h cache expires or is cleared) tries again.
+      set({ memePicksLoaded: true });
+    }
   },
 
   rebuildAssets: () => {

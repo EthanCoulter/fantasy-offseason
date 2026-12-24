@@ -7,6 +7,7 @@ import { downloadCsv, buildDraftRecapCsv, buildLeagueRosterCsv } from '../utils/
 import { posPill, posBoxOn } from '../utils/posColors';
 import { usePodium, PLACE_CELL } from '../utils/podium';
 import { Medal, Button, Badge, cx, ask, toast } from '../components/ui';
+import { MEME_TIER_STYLES } from '../utils/memePicks';
 import { useAutoOnExpire } from '../hooks/useDraftClock';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
@@ -32,6 +33,7 @@ export default function DraftRoomPage() {
     undoLastDraftPick,
     resetDraft,
     resetPickClock,
+    memePicks,
   } = useStore();
 
   const isCommish = !!currentUser?.isCommissioner;
@@ -394,7 +396,18 @@ export default function DraftRoomPage() {
       {/* Big full-screen pick overlay — 5s slam, then shrinks to the card below.
           Tap anywhere (or the X) to dismiss early — protects against any stuck-
           overlay scenarios on mobile. */}
-      {flash && flash.phase === 'big' && (
+      {flash && flash.phase === 'big' && (() => {
+        // Meme overlay fires in both real and trial drafts — the whole
+        // point is seeing the punchline, and trial runs are where people
+        // most want to hear which players got meme-tagged this year.
+        const meme = memePicks?.[flash.playerId];
+        const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
+        const borderCls = styles?.border || 'border-cash/50';
+        const accentCls = styles?.accent || 'text-cash';
+        const glowCls = styles?.glow || 'shadow-cash/30';
+        const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
+        const chipCls = styles?.chip || '';
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm animate-fade-in cursor-pointer"
           onClick={dismissFlash}
@@ -410,7 +423,7 @@ export default function DraftRoomPage() {
             ✕ Close
           </button>
           <div className="animate-pick-slam w-full max-w-5xl mx-4">
-            <div className="relative overflow-hidden rounded-3xl border-2 border-cash/50 bg-gradient-to-br from-ink-900 via-ink-800 to-ink-900 animate-pick-pulse">
+            <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
               {/* Shine sweep */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
@@ -419,7 +432,7 @@ export default function DraftRoomPage() {
               <div className="relative flex flex-col md:flex-row items-center gap-6 p-8 md:p-12">
                 {/* Headshot */}
                 <div className="shrink-0 relative">
-                  <div className="w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 border-cash/60 bg-ink-700 shadow-2xl shadow-cash/30">
+                  <div className={cx('w-48 h-48 md:w-64 md:h-64 rounded-full overflow-hidden border-4 bg-ink-700 shadow-2xl', borderCls, glowCls)}>
                     {flash.playerId ? (
                       <img
                         src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`}
@@ -438,8 +451,8 @@ export default function DraftRoomPage() {
 
                 {/* Info */}
                 <div className="flex-1 text-center md:text-left">
-                  <div className="mb-1 text-sm font-bold text-cash">
-                    The pick is in <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
+                  <div className={cx('mb-1 text-sm font-bold', accentCls)}>
+                    {meme ? meme.title : 'The pick is in'} <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
                   </div>
                   <div className="mb-2 font-display display-slant text-3xl font-black text-muted md:text-4xl">
                     {flash.team}
@@ -452,6 +465,16 @@ export default function DraftRoomPage() {
                   {flash.nflTeam && (
                     <div className="mt-3 text-xl text-muted font-semibold">
                       {flash.nflTeam}
+                    </div>
+                  )}
+                  {meme && (
+                    <div className="mt-5 flex flex-col items-center md:items-start gap-2">
+                      <div className={cx('inline-block px-3 py-1 rounded-lg text-xs font-bold tracking-wide', chipCls)}>
+                        {meme.stat}
+                      </div>
+                      <div className="text-base md:text-lg text-chalk/90 font-medium max-w-2xl">
+                        {meme.message}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -470,7 +493,7 @@ export default function DraftRoomPage() {
             </div>
           </div>
         </div>
-      )}
+      );})()}
 
       {/* Inline last-pick card — shows below timer after the big animation */}
       {flash && flash.phase === 'small' && (

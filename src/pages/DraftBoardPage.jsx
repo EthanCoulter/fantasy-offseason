@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useStore, { ROUNDS, YEARS, projectDraftOrder } from '../store';
 import { Page, Card, Segmented, PlayerAvatar, PosChip, TeamAvatar, EmptyState, Medal, Button, cx, ask, toast } from '../components/ui';
 import BigBoard from '../components/BigBoard';
 import { useDraftClock, useAutoOnExpire } from '../hooks/useDraftClock';
 import { LEAGUE_NAME } from '../season';
 import { usePodium, PLACE_CELL } from '../utils/podium';
+import { posPill } from '../utils/posColors';
+import { MEME_TIER_STYLES } from '../utils/memePicks';
 
 // Round-based view for future draft years (no commissioner slot numbers yet).
 // For each round 1..ROUNDS, list every original roster's pick, showing
@@ -93,7 +95,7 @@ function FutureYearRoundView({ teams, teamAssets, selectedYear, teamColors, getT
 export default function DraftBoardPage() {
   const { byRoster: places } = usePodium();
   const { teams, teamAssets, draftPositions, draftState, currentUser, draftOrder, keepers, bonusPlayers,
-    setDraftMode, autoPickBPA, resetPickClock, undoLastDraftPick } = useStore();
+    setDraftMode, autoPickBPA, resetPickClock, undoLastDraftPick, memePicks } = useStore();
   const isCommish = !!currentUser?.isCommissioner;
   const clock = useDraftClock();
   const [autoOnExpire, toggleAutoOnExpire] = useAutoOnExpire();
@@ -111,6 +113,36 @@ export default function DraftBoardPage() {
   const [round, setRound] = useState(1);
   const isCurrentYear = selectedYear === YEARS[0];
   const me = currentUser?.rosterId;
+
+  // Big-flash overlay when a new pick lands — same slam animation the
+  // room/pick pages use, so people watching the board see the same
+  // moment with the same meme payoff when it lands.
+  const [flash, setFlash] = useState(null);
+  const lastPickCountRef = useRef(null);
+  useEffect(() => {
+    const ps = draftState?.picks || [];
+    // First time we see the picks array, remember its length but don't
+    // fire — otherwise we'd flash the most recent pick every page load.
+    if (lastPickCountRef.current == null) { lastPickCountRef.current = ps.length; return; }
+    if (ps.length <= lastPickCountRef.current) { lastPickCountRef.current = ps.length; return; }
+    lastPickCountRef.current = ps.length;
+    const p = ps[ps.length - 1];
+    if (!p) return;
+    const pickerTeam = teams.find(t => t.rosterId === p.rosterId);
+    setFlash({
+      phase: 'big',
+      pickIndex: p.pickIndex, round: p.round, slot: p.slot,
+      team: pickerTeam?.teamName || 'Unknown',
+      player: p.playerName, playerId: p.playerId, pos: p.position, nflTeam: p.nflTeam,
+    });
+  }, [draftState?.picks, teams]);
+  const flashBigPickId = flash && flash.phase === 'big' ? flash.pickIndex : null;
+  useEffect(() => {
+    if (flashBigPickId == null) return;
+    const to = setTimeout(() => setFlash(f => (f && f.pickIndex === flashBigPickId ? null : f)), 5000);
+    return () => clearTimeout(to);
+  }, [flashBigPickId]);
+  const dismissFlash = () => setFlash(null);
 
   const rankToTeam = {};
   Object.entries(draftPositions).forEach(([rosterId, rank]) => { rankToTeam[rank] = Number(rosterId); });
@@ -184,12 +216,74 @@ export default function DraftBoardPage() {
   const anyAssigned = Object.keys(draftPositions).length > 0;
   const madeCount = Object.keys(made).length;
 
+  // Big-flash overlay: same slam the room/pick pages use. Meme styling
+  // swaps in for players in the league's meme map, in both real and
+  // trial drafts (trial runs are where people most want to see which
+  // players got meme-tagged this year).
+  const flashOverlay = flash && flash.phase === 'big' && (() => {
+    const meme = memePicks?.[flash.playerId];
+    const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
+    const borderCls = styles?.border || 'border-cash/50';
+    const accentCls = styles?.accent || 'text-cash';
+    const glowCls = styles?.glow || 'shadow-cash/30';
+    const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
+    const chipCls = styles?.chip || '';
+    return (
+      <div
+        className="fixed inset-0 z-[90] flex cursor-pointer items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+        onClick={dismissFlash}
+        role="button"
+        aria-label="Dismiss pick announcement"
+      >
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); dismissFlash(); }}
+          className="absolute top-4 right-4 z-20 rounded-xl bg-signal px-4 py-2 text-sm font-bold text-chalk shadow-lg shadow-red-500/40"
+          aria-label="Close"
+        >
+          ✕ Close
+        </button>
+        <div className="w-full max-w-5xl animate-pick-slam">
+          <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className="absolute top-0 bottom-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" />
+            </div>
+            <div className="relative flex flex-col items-center gap-6 p-8 text-center md:flex-row md:p-12 md:text-left">
+              <div className="relative shrink-0">
+                <div className={cx('h-48 w-48 overflow-hidden rounded-full border-4 bg-ink-700 shadow-2xl md:h-64 md:w-64', borderCls, glowCls)}>
+                  {flash.playerId && <img src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`} alt={flash.player} className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+                </div>
+                <div className={cx('absolute -bottom-2 -right-2 rounded-lg border-2 px-3 py-1 text-sm font-black', posPill(flash.pos))}>{flash.pos}</div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className={cx('mb-1 text-sm font-bold', accentCls)}>
+                  {meme ? meme.title : 'The pick is in'} <span className="font-semibold text-muted">/ Pick {flash.round}.{String(flash.slot).padStart(2, '0')}, #{flash.pickIndex + 1} overall</span>
+                </div>
+                <div className="mb-2 font-display display-slant text-3xl font-black text-muted md:text-4xl">{flash.team}</div>
+                <div className="text-5xl font-black leading-tight text-chalk md:text-7xl">{flash.player}</div>
+                {flash.nflTeam && <div className="mt-3 text-xl font-semibold text-muted">{flash.nflTeam}</div>}
+                {meme && (
+                  <div className="mt-5 flex flex-col items-center gap-2 md:items-start">
+                    <div className={cx('inline-block rounded-lg px-3 py-1 text-xs font-bold tracking-wide', chipCls)}>{meme.stat}</div>
+                    <div className="max-w-2xl text-base font-medium text-chalk/90 md:text-lg">{meme.message}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="relative border-t border-line bg-ink-850 px-6 py-3 text-center text-xs text-muted">Auto-closes in 5 seconds · tap anywhere to dismiss</div>
+          </div>
+        </div>
+      </div>
+    );
+  })();
+
   return (
     <Page
       title="Draft board"
       subtitle={anyAssigned ? `${madeCount ? `${madeCount} picks made. ` : ''}Each column is a team. Traded picks say who they went to.` : 'Waiting on draft slots.'}
       actions={isCurrentYear && anyAssigned ? <Button variant="secondary" size="sm" className="hidden md:inline-flex" onClick={openTv}>TV mode</Button> : null}
     >
+      {flashOverlay}
       <Segmented className="max-w-xs" value={selectedYear} onChange={setSelectedYear} options={YEARS.map(y => ({ value: y, label: String(y) }))} />
 
       {!anyAssigned && isCurrentYear ? (

@@ -24,6 +24,25 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Touch devices only: suppress the native text-selection callout that
+   iOS/Android pop up when text gets tapped. This app is a tool — tapping
+   a player name or label should navigate, not select text + show a
+   Copy/Share popup. Desktop keeps normal selection so stats, names, and
+   league info can still be copied. Inputs always stay selectable. */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  input, textarea, select, [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+}
+
 /* Broadcast display type: wide, heavy, slanted. One family, two widths. */
 .font-display {
   font-family: 'Archivo', ui-sans-serif, system-ui, sans-serif;

@@ -3,6 +3,7 @@ import useStore, { clockSecondsForRound, projectDraftOrder } from '../store';
 import { posPill } from '../utils/posColors';
 import { Card, Button, Badge, Sheet, Segmented, SearchInput, PosFilter, PlayerAvatar, PosChip, TeamAvatar, EmptyState, toast, formatClock, cx, ask } from '../components/ui';
 import { TradeBuilder, TradeCard } from './TradePage';
+import { MEME_TIER_STYLES } from '../utils/memePicks';
 
 const DRAFT_SOUND_URL = '/draft-pick.mp3';
 const SOUND_ROUNDS = new Set([1, 2, 3]);
@@ -10,7 +11,7 @@ const SOUND_ROUNDS = new Set([1, 2, 3]);
 export default function DraftPickPage() {
   const {
     currentUser, teams, playerDB, keepers, bonusPlayers, draftState, draftOrder, draftQueues,
-    makeDraftPick, trades, updateTradeStatus,
+    makeDraftPick, trades, updateTradeStatus, memePicks,
   } = useStore();
 
   const myRosterId = currentUser?.rosterId;
@@ -157,31 +158,46 @@ export default function DraftPickPage() {
     <div className="space-y-4">
       <audio ref={audioRef} src={DRAFT_SOUND_URL} preload="auto" />
 
-      {/* Full-screen pick slam */}
-      {flash && flash.phase === 'big' && (
+      {/* Full-screen pick slam. Meme overlay fires in both real and trial
+          drafts — people doing mock runs want to see which players
+          picked up meme tags this year. */}
+      {flash && flash.phase === 'big' && (() => {
+        const meme = memePicks?.[flash.playerId];
+        const styles = meme ? MEME_TIER_STYLES[meme.tier] : null;
+        const borderCls = styles?.border || 'border-cash/50';
+        const accentCls = styles?.accent || 'text-cash';
+        const gradientCls = styles?.gradient || 'from-ink-900 via-ink-800 to-ink-900';
+        const chipCls = styles?.chip || '';
+        return (
         <div className="fixed inset-0 z-[65] flex cursor-pointer items-center justify-center bg-black/85 p-4 backdrop-blur-sm" onClick={dismissFlash} role="button" aria-label="Dismiss pick announcement">
           <div className="w-full max-w-md animate-pick-slam md:max-w-3xl">
-            <div className="relative overflow-hidden rounded-3xl border-2 border-cash/50 bg-gradient-to-br from-ink-900 via-ink-800 to-ink-900 animate-pick-pulse">
+            <div className={cx('relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br animate-pick-pulse', borderCls, gradientCls)}>
               <div className="pointer-events-none absolute inset-0 overflow-hidden"><div className="absolute bottom-0 top-0 w-1/3 bg-gradient-to-r from-transparent via-white/10 to-transparent animate-pick-shine" /></div>
               <div className="relative flex flex-col items-center gap-5 p-7 text-center md:flex-row md:p-10 md:text-left">
                 <div className="relative shrink-0">
-                  <div className="h-40 w-40 overflow-hidden rounded-full border-4 border-cash/60 bg-ink-700 md:h-56 md:w-56">
+                  <div className={cx('h-40 w-40 overflow-hidden rounded-full border-4 bg-ink-700 md:h-56 md:w-56', borderCls)}>
                     {flash.playerId && <img src={`https://sleepercdn.com/content/nfl/players/${flash.playerId}.jpg`} alt="" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
                   </div>
                   <div className={cx('absolute -bottom-1 -right-1 rounded-lg border-2 px-3 py-1 text-sm font-black', posPill(flash.pos))}>{flash.pos}</div>
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-cash">The pick is in · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
+                  <div className={cx('text-sm font-bold', accentCls)}>{meme ? meme.title : 'The pick is in'} · {flash.round}.{String(flash.slot).padStart(2, '0')}</div>
                   <div className="mt-1 font-display text-2xl font-bold text-muted md:text-3xl">{flash.team}</div>
                   <div className="font-display text-5xl font-black leading-[0.95] text-chalk md:text-7xl">{flash.player}</div>
                   {flash.nflTeam && <div className="mt-2 text-lg font-semibold text-muted">{flash.nflTeam}</div>}
+                  {meme && (
+                    <div className="mt-3 flex flex-col items-center gap-1.5 md:items-start">
+                      <div className={cx('inline-block rounded-lg px-2.5 py-1 text-[11px] font-bold tracking-wide', chipCls)}>{meme.stat}</div>
+                      <div className="text-sm font-medium text-chalk/90 md:text-base">{meme.message}</div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="relative border-t border-line bg-ink-850 px-5 py-3 text-center text-xs text-muted">Tap anywhere to close</div>
             </div>
           </div>
         </div>
-      )}
+      );})()}
 
       {/* Clock */}
       <Card className={cx('overflow-hidden p-0', isOnTheClock && 'ring-2 ring-cash', isOnTheClock && timerDanger && 'ring-signal')}>

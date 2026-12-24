@@ -32,7 +32,7 @@ function ErrorScreen({ error, onRetry }) {
 }
 
 export default function App() {
-  const { currentUser, setLeagueData, leagueLoaded, hydrateFromSupabase, subscribeToSupabase } = useStore();
+  const { currentUser, setLeagueData, leagueLoaded, hydrateFromSupabase, subscribeToSupabase, loadMemePicks } = useStore();
   const [loadState, setLoadState] = useState('loading');
   const [loadMsg, setLoadMsg] = useState('Connecting to Sleeper...');
   const [error, setError] = useState('');
@@ -52,6 +52,12 @@ export default function App() {
 
       setLoadMsg('Syncing league state...');
       await hydrateFromSupabase();
+
+      // Fire-and-forget: compute live-draft meme overlays from the league's
+      // own Sleeper transaction/matchup history. Non-blocking so a slow
+      // fetch doesn't delay the app load; the draft falls back to the
+      // plain flash if these haven't landed yet.
+      loadMemePicks();
 
       setLoadState('done');
     } catch (e) {
